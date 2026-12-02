@@ -3,9 +3,10 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Lab 11: AVL Trees - 32 Granular Per-Class & Per-Method Unit Tests (100 Points).
- * Only tests the required classes, fields, constructors, and public methods.
- * Never requires a main() method or specific private helper method names.
+ * Lab 11: AVL Trees - 34 Granular Per-Class & Per-Method Unit Tests (100 Points).
+ * Cleanly separated into:
+ *   - Layer 1 (BST + Static Applications): 50 points (passes even when balance(n) simply returns n)
+ *   - Layer 2 (AVL Heights, Rotations & Rebalancing): 50 points
  */
 public class Lab11Test {
 
@@ -25,19 +26,51 @@ public class Lab11Test {
     }
 
     /**
-     * Verifies BST ordering, stored node heights, |balanceFactor| <= 1, and size() on every node.
+     * Layer 1 invariant check: strict BST ordering and reachable node count == size().
+     * Does NOT require stored heights or AVL rotations, matching Prelab p. 4 ("Replace balance(n) with n, and you have a BST").
+     */
+    @SuppressWarnings("unchecked")
+    private static <E extends Comparable<E>> void verifyBSTInvariants(MySearchTree<E> tree, String context) throws Exception {
+        Object root = VplTestRunner.getFieldValue(tree, "root");
+        int[] count = {0};
+        checkBSTNode(root, null, null, count, context);
+        VplTestRunner.assertEquals(tree.size(), count[0], context + " -> reachable node count does not match size()");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <E extends Comparable<E>> void checkBSTNode(
+            Object n, E lower, E upper, int[] count, String ctx) throws Exception {
+        if (n == null) return;
+        E elem = (E) VplTestRunner.getFieldValue(n, "element");
+        Object left = VplTestRunner.getFieldValue(n, "left");
+        Object right = VplTestRunner.getFieldValue(n, "right");
+
+        VplTestRunner.assertNotNull(elem, ctx + " -> node.element is null");
+        if (lower != null && elem.compareTo(lower) <= 0) {
+            VplTestRunner.fail(ctx + " -> BST property broken at node " + elem + " (expected > " + lower + ")");
+        }
+        if (upper != null && elem.compareTo(upper) >= 0) {
+            VplTestRunner.fail(ctx + " -> BST property broken at node " + elem + " (expected < " + upper + ")");
+        }
+        count[0]++;
+        checkBSTNode(left, lower, elem, count, ctx);
+        checkBSTNode(right, elem, upper, count, ctx);
+    }
+
+    /**
+     * Layer 2 invariant check: strict BST ordering, exact stored node.height, |balanceFactor| <= 1, and size()/height().
      */
     @SuppressWarnings("unchecked")
     private static <E extends Comparable<E>> void verifyAVLInvariants(MySearchTree<E> tree, String context) throws Exception {
         Object root = VplTestRunner.getFieldValue(tree, "root");
         int[] count = {0};
-        int actualHeight = checkNode(root, null, null, count, context);
+        int actualHeight = checkAVLNode(root, null, null, count, context);
         VplTestRunner.assertEquals(tree.size(), count[0], context + " -> reachable node count does not match size()");
         VplTestRunner.assertEquals(actualHeight, tree.height(), context + " -> height() does not match actual tree height");
     }
 
     @SuppressWarnings("unchecked")
-    private static <E extends Comparable<E>> int checkNode(
+    private static <E extends Comparable<E>> int checkAVLNode(
             Object n, E lower, E upper, int[] count, String ctx) throws Exception {
         if (n == null) return -1;
         E elem = (E) VplTestRunner.getFieldValue(n, "element");
@@ -53,13 +86,13 @@ public class Lab11Test {
             VplTestRunner.fail(ctx + " -> BST property broken at node " + elem + " (expected < " + upper + ")");
         }
         count[0]++;
-        int lh = checkNode(left, lower, elem, count, ctx);
-        int rh = checkNode(right, elem, upper, count, ctx);
+        int lh = checkAVLNode(left, lower, elem, count, ctx);
+        int rh = checkAVLNode(right, elem, upper, count, ctx);
         int expectedH = 1 + Math.max(lh, rh);
         if (storedH != expectedH) {
             VplTestRunner.fail(ctx + " -> wrong stored height at node " + elem
                 + " (expected height=" + expectedH + ", found height=" + storedH
-                + "; check updateHeight order in rotations)");
+                + "; check updateHeight in balance/rotations)");
         }
         int bf = lh - rh;
         if (bf < -1 || bf > 1) {
@@ -72,7 +105,7 @@ public class Lab11Test {
     public static void main(String[] args) {
         VplTestRunner t = new VplTestRunner(3000);
 
-        // ==================== Group 1: AVLNode (4 pts) ====================
+        // ==================== Group 1: AVLNode (4 pts, Layer 1) ====================
         t.test("AVLNode<E>", "AVLNode(E element) fields (element, left, right, height) & constructor", 4, () -> {
             Class<?> nodeCls = VplTestRunner.requireTopLevelClass("AVLNode", false);
             VplTestRunner.requireField(nodeCls, "element", Object.class);
@@ -88,7 +121,7 @@ public class Lab11Test {
             VplTestRunner.assertEquals(0, VplTestRunner.getFieldValue(node, "height"), "AVLNode.height must start 0");
         });
 
-        // ==================== Group 2: AVLTree Empty & Null Safety (9 pts) ====================
+        // ==================== Group 2: AVLTree Empty & Null Safety (9 pts, Layer 1) ====================
         t.test("AVLTree - Empty & Nulls", "Empty tree: size()==0, isEmpty()==true, height()==-1, min()/max()==null", 3, () -> {
             Class<?> treeCls = VplTestRunner.requireTopLevelClass("AVLTree", false);
             VplTestRunner.requireImplements(treeCls, MySearchTree.class);
@@ -126,7 +159,7 @@ public class Lab11Test {
             VplTestRunner.assertEquals(3, tree.size(), "size unchanged after remove(null)");
         });
 
-        // ==================== Group 3: AVLTree Basic Operations (10 pts) ====================
+        // ==================== Group 3: AVLTree Basic Operations (10 pts, Layer 1) ====================
         t.test("AVLTree - insert / contains / min / max", "Single insert updates size, height=0, min, max, contains", 3, () -> {
             MySearchTree<Integer> tree = newAVLTree();
             VplTestRunner.assertTrue(tree.insert(42), "insert(42) must return true");
@@ -136,7 +169,7 @@ public class Lab11Test {
             VplTestRunner.assertEquals(Integer.valueOf(42), tree.min(), "min() of single node");
             VplTestRunner.assertEquals(Integer.valueOf(42), tree.max(), "max() of single node");
             VplTestRunner.assertTrue(tree.contains(42), "contains(42)");
-            verifyAVLInvariants(tree, "single element");
+            verifyBSTInvariants(tree, "single element");
         });
 
         t.test("AVLTree - insert / contains / min / max", "insert() rejects duplicates (set semantics)", 3, () -> {
@@ -145,7 +178,7 @@ public class Lab11Test {
             VplTestRunner.assertFalse(tree.insert(10), "duplicate insert(10) must return false");
             VplTestRunner.assertEquals(3, tree.size(), "size must not increase on duplicate insert");
             VplTestRunner.assertEquals(Arrays.asList(20, 10, 30), tree.preorder(), "shape unchanged on duplicate");
-            verifyAVLInvariants(tree, "duplicate insert");
+            verifyBSTInvariants(tree, "duplicate insert");
         });
 
         t.test("AVLTree - insert / contains / min / max", "contains(), min(), max() on multi-node tree", 2, () -> {
@@ -156,22 +189,23 @@ public class Lab11Test {
             VplTestRunner.assertFalse(tree.contains(100), "contains(100) absent");
             VplTestRunner.assertEquals(Integer.valueOf(8), tree.min(), "min() must be 8");
             VplTestRunner.assertEquals(Integer.valueOf(97), tree.max(), "max() must be 97");
+            verifyBSTInvariants(tree, "multi-node BST");
         });
 
         t.test("AVLTree - insert / contains / min / max", "Generic AVLTree<String> compares via compareTo (not ==)", 2, () -> {
             MySearchTree<String> words = newAVLTree();
-            words.insert("pear");
-            words.insert("apple");
             words.insert("kiwi");
+            words.insert("apple");
+            words.insert("pear");
             VplTestRunner.assertTrue(words.contains(new String("kiwi")), "contains(new String(\"kiwi\")) must use compareTo");
             VplTestRunner.assertFalse(words.insert(new String("apple")), "duplicate String rejected via compareTo");
             VplTestRunner.assertEquals("apple", words.min(), "String min()");
             VplTestRunner.assertEquals("pear", words.max(), "String max()");
-            VplTestRunner.assertEquals(Arrays.asList("kiwi", "apple", "pear"), words.preorder(), "String LR rotation preorder");
-            verifyAVLInvariants(words, "AVLTree<String>");
+            VplTestRunner.assertEquals(Arrays.asList("apple", "kiwi", "pear"), words.inorder(), "String inorder");
+            verifyBSTInvariants(words, "AVLTree<String>");
         });
 
-        // ==================== Group 4: Insert Rotations (16 pts) ====================
+        // ==================== Group 4: Insert Rotations (16 pts, Layer 2) ====================
         t.test("AVLTree - Insert Rotations", "Left-Left (30, 20, 10) -> single right rotation", 4, () -> {
             MySearchTree<Integer> tree = makeTree(30, 20, 10);
             VplTestRunner.assertEquals(Arrays.asList(20, 10, 30), tree.preorder(), "LL preorder after insert 30, 20, 10");
@@ -200,7 +234,7 @@ public class Lab11Test {
             verifyAVLInvariants(tree, "RL rotation (10, 30, 20)");
         });
 
-        // ==================== Group 5: Prelab Insertion Traces & Traversals (12 pts) ====================
+        // ==================== Group 5: Prelab Insertion Traces & Traversals (12 pts, Layer 2) ====================
         t.test("AVLTree - Prelab Traces & Traversals", "Sorted insert 1..7 (Prelab p. 7) exact intermediate & final preorder", 4, () -> {
             MySearchTree<Integer> seq = newAVLTree();
             seq.insert(1); seq.insert(2); seq.insert(3);
@@ -218,7 +252,7 @@ public class Lab11Test {
         t.test("AVLTree - Prelab Traces & Traversals", "inorder() and postorder() on balanced 1..7 tree", 2, () -> {
             MySearchTree<Integer> seq = makeTree(1, 2, 3, 4, 5, 6, 7);
             VplTestRunner.assertEquals(Arrays.asList(1, 2, 3, 4, 5, 6, 7), seq.inorder(), "inorder() of 1..7");
-            VplTestRunner.assertEquals(Arrays.asList(1, 3, 2, 5, 7, 6, 4), seq.postorder(), "postorder() of 1..7");
+            VplTestRunner.assertEquals(Arrays.asList(1, 3, 2, 5, 7, 6, 4), seq.postorder(), "postorder() of balanced 1..7");
         });
 
         t.test("AVLTree - Prelab Traces & Traversals", "Prelab pp. 5-6 insert(54) Left-Right double rotation at 78", 6, () -> {
@@ -232,7 +266,7 @@ public class Lab11Test {
             verifyAVLInvariants(p5, "Page 6 after insert(54)");
         });
 
-        // ==================== Group 6: BST Deletion Cases (19 pts) ====================
+        // ==================== Group 6: BST Deletion Cases (19 pts, Layer 1) ====================
         t.test("AVLTree.remove - Deletion Cases", "remove() on empty tree or absent element returns false", 2, () -> {
             MySearchTree<Integer> empty = newAVLTree();
             VplTestRunner.assertFalse(empty.remove(10), "remove(10) on empty tree");
@@ -250,7 +284,7 @@ public class Lab11Test {
             VplTestRunner.assertTrue(tree.insert(10), "reuse insert(10)");
             VplTestRunner.assertTrue(tree.insert(5), "reuse insert(5)");
             VplTestRunner.assertEquals(Arrays.asList(5, 10), tree.inorder(), "reused tree inorder");
-            verifyAVLInvariants(tree, "reuse after emptying");
+            verifyBSTInvariants(tree, "reuse after emptying");
         });
 
         t.test("AVLTree.remove - Deletion Cases", "remove() leaf node (no rotation needed)", 2, () -> {
@@ -258,52 +292,53 @@ public class Lab11Test {
             VplTestRunner.assertTrue(tree.remove(5), "remove leaf 5");
             VplTestRunner.assertEquals(3, tree.size(), "size is 3");
             VplTestRunner.assertEquals(Arrays.asList(20, 10, 30), tree.preorder(), "preorder after leaf removal");
-            verifyAVLInvariants(tree, "leaf removal");
+            verifyBSTInvariants(tree, "leaf removal");
         });
 
         t.test("AVLTree.remove - Deletion Cases", "remove() node with only a left child (root & non-root)", 3, () -> {
             MySearchTree<Integer> two = makeTree(20, 10);
             VplTestRunner.assertTrue(two.remove(20), "remove root 20 with only left child 10");
             VplTestRunner.assertEquals(Collections.singletonList(10), two.preorder(), "10 becomes root");
-            verifyAVLInvariants(two, "root left-only delete");
+            verifyBSTInvariants(two, "root left-only delete");
 
             MySearchTree<Integer> tree = makeTree(20, 10, 30, 5);
             VplTestRunner.assertTrue(tree.remove(10), "remove non-root 10 with only left child 5");
             VplTestRunner.assertEquals(Arrays.asList(20, 5, 30), tree.preorder(), "5 replaces 10");
-            verifyAVLInvariants(tree, "non-root left-only delete");
+            verifyBSTInvariants(tree, "non-root left-only delete");
         });
 
         t.test("AVLTree.remove - Deletion Cases", "remove() node with only a right child (root & non-root)", 3, () -> {
             MySearchTree<Integer> two = makeTree(10, 20);
             VplTestRunner.assertTrue(two.remove(10), "remove root 10 with only right child 20");
             VplTestRunner.assertEquals(Collections.singletonList(20), two.preorder(), "20 becomes root");
-            verifyAVLInvariants(two, "root right-only delete");
+            verifyBSTInvariants(two, "root right-only delete");
 
             MySearchTree<Integer> tree = makeTree(20, 10, 30, 15);
             VplTestRunner.assertTrue(tree.remove(10), "remove non-root 10 with only right child 15");
             VplTestRunner.assertEquals(Arrays.asList(20, 15, 30), tree.preorder(), "15 replaces 10");
-            verifyAVLInvariants(tree, "non-root right-only delete");
+            verifyBSTInvariants(tree, "non-root right-only delete");
         });
 
         t.test("AVLTree.remove - Deletion Cases", "remove() 2-child root using inorder successor (leaf successor)", 3, () -> {
-            MySearchTree<Integer> tree = makeTree(44, 17, 78, 32, 50, 88, 48, 62, 54);
+            // Exact Prelab Page 5 tree (already balanced, requires 0 rotations on insert)
+            MySearchTree<Integer> tree = makeTree(44, 17, 78, 32, 50, 88, 48, 62);
             VplTestRunner.assertTrue(tree.remove(44), "remove(44)");
-            VplTestRunner.assertEquals(8, tree.size(), "size must drop by 1 (not 2) on two-child deletion");
+            VplTestRunner.assertEquals(7, tree.size(), "size must drop by 1 (not 2) on two-child deletion");
             VplTestRunner.assertFalse(tree.contains(44), "44 must be absent");
-            VplTestRunner.assertEquals(Arrays.asList(48, 17, 32, 62, 50, 54, 78, 88), tree.preorder(), "inorder successor 48 must replace 44");
-            verifyAVLInvariants(tree, "2-child root delete (leaf successor)");
+            VplTestRunner.assertEquals(Arrays.asList(48, 17, 32, 78, 50, 62, 88), tree.preorder(), "inorder successor 48 must replace 44");
+            verifyBSTInvariants(tree, "2-child root delete (leaf successor)");
         });
 
         t.test("AVLTree.remove - Deletion Cases", "remove() 2-child node whose inorder successor has a right child", 3, () -> {
-            MySearchTree<Integer> tree = makeTree(44, 17, 78, 32, 50, 88, 48, 62, 54);
-            tree.remove(44); // root is now 48, successor is 50 (which has right child 54)
-            VplTestRunner.assertTrue(tree.remove(48), "remove(48)");
+            // Already balanced tree (0 insert rotations); successor of 44 is 50, whose right child is 54
+            MySearchTree<Integer> tree = makeTree(44, 17, 62, 32, 50, 78, 54, 88);
+            VplTestRunner.assertTrue(tree.remove(44), "remove(44)");
             VplTestRunner.assertEquals(7, tree.size(), "size drops to 7");
-            VplTestRunner.assertEquals(Arrays.asList(50, 17, 32, 62, 54, 78, 88), tree.preorder(), "successor 50 replaces 48 and 54 replaces 50");
-            verifyAVLInvariants(tree, "2-child delete (successor with right child)");
+            VplTestRunner.assertEquals(Arrays.asList(50, 17, 32, 62, 54, 78, 88), tree.preorder(), "successor 50 replaces 44 and 54 replaces 50");
+            verifyBSTInvariants(tree, "2-child delete (successor with right child)");
         });
 
-        // ==================== Group 7: AVL Deletion Rebalancing (16 pts) ====================
+        // ==================== Group 7: AVL Deletion Rebalancing (16 pts, Layer 2) ====================
         t.test("AVLTree.remove - Rebalancing", "Equal-children left-heavy (b(left)==0, Prelab p. 6) -> single rotateRight", 3, () -> {
             MySearchTree<Integer> tree = makeTree(20, 10, 30, 5, 15);
             VplTestRunner.assertTrue(tree.remove(30), "remove(30)");
@@ -344,7 +379,7 @@ public class Lab11Test {
             verifyAVLInvariants(p7, "Page 7 cascading delete(12)");
         });
 
-        // ==================== Group 8: Scale & O(log n) Stress Test (6 pts) ====================
+        // ==================== Group 8: Scale & O(log n) Stress Test (6 pts, Layer 2) ====================
         t.test("AVLTree - O(log n) Stress Test", "500 sorted insertions preserve height <= 12 & all node invariants", 3, () -> {
             MySearchTree<Integer> big = newAVLTree();
             for (int i = 1; i <= 500; i++) {
@@ -373,7 +408,7 @@ public class Lab11Test {
             verifyAVLInvariants(big, "after 250 removals");
         });
 
-        // ==================== Group 9: Lab11.uniqueSorted (4 pts) ====================
+        // ==================== Group 9: Lab11.uniqueSorted (4 pts, Layer 1) ====================
         t.test("Lab11.uniqueSorted", "Deduplicates, sorts ascending, and does not modify input array", 2, () -> {
             Class<?>[] sig = {int[].class, MySearchTree.class};
             int[] orig = {5, 1, 5, -2, 3, 1};
@@ -391,7 +426,7 @@ public class Lab11Test {
             VplTestRunner.assertArrayEquals(new int[]{4}, (int[]) VplTestRunner.invokeStatic(Lab11.class, "uniqueSorted", sig, new int[]{4, 4, 4}, newAVLTree()), "uniqueSorted([4, 4, 4])");
         });
 
-        // ==================== Group 10: Lab11.inRange (4 pts) ====================
+        // ==================== Group 10: Lab11.inRange (4 pts, Layer 1) ====================
         t.test("Lab11.inRange", "Returns inclusive [lo, hi] elements in ascending order without modifying tree", 2, () -> {
             Class<?>[] sig = {MySearchTree.class, int.class, int.class};
             MySearchTree<Integer> tree = makeTree(44, 17, 88, 8, 32, 65, 97, 28, 54, 82);

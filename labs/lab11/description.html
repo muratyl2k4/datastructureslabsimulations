@@ -157,7 +157,7 @@ interface MySearchTree&lt;E extends Comparable&lt;E&gt;&gt; extends MyList&lt;E&
   </tbody>
 </table>
 
-<h3>Required private methods for Layer 1</h3>
+<h3>Recommended private methods for Layer 1</h3>
 <table>
   <thead>
     <tr><th>Private method</th><th>Behaviour</th></tr>
@@ -206,7 +206,7 @@ interface MySearchTree&lt;E extends Comparable&lt;E&gt;&gt; extends MyList&lt;E&
   </tbody>
 </table>
 
-<h3>Required private methods for Layer 2</h3>
+<h3>Recommended private methods for Layer 2</h3>
 <table>
   <thead>
     <tr><th>Private method</th><th>Behaviour</th></tr>
@@ -407,8 +407,7 @@ interface MySearchTree&lt;E extends Comparable&lt;E&gt;&gt; extends MyList&lt;E&
     <li>The two interfaces <code>MyList</code> and <code>MySearchTree</code> are unchanged.</li>
     <li><code>AVLNode</code> and <code>AVLTree</code> are top-level classes, and <code>AVLTree</code> declares <code>implements MySearchTree&lt;E&gt;</code> with every interface method <code>public</code>.</li>
     <li><code>AVLNode</code> has constructor <code>AVLNode(E element)</code> and fields <code>element</code>, <code>left</code>, <code>right</code>, <code>height</code>; <code>AVLTree</code> has fields <code>root</code> and <code>size</code>.</li>
-    <li><code>AVLTree</code> has the private methods <code>insertNode</code>, <code>deleteNode</code>, <code>findMin</code>, <code>swap</code>, <code>getHeight</code>, <code>updateHeight</code>, <code>balanceFactor</code>, <code>rotateLeft</code>, <code>rotateRight</code>, and <code>balance</code>.</li>
-    <li>Two-child deletion uses the <strong>inorder successor</strong> (<code>findMin(n.right)</code>), not the predecessor, and decreases <code>size</code> only once.</li>
+    <li>Two-child deletion uses the <strong>inorder successor</strong> (leftmost node of the right subtree), not the predecessor, and decreases <code>size</code> only once.</li>
     <li>In both rotations, <code>updateHeight(z)</code> runs <strong>before</strong> <code>updateHeight(y)</code>.</li>
     <li>Equal-child imbalances (<code>b(child) == 0</code>) use a <strong>single</strong> rotation (<code>&gt;= 0</code> and <code>&lt;= 0</code>).</li>
     <li>There is no <code>java.util</code> in the file other than <code>List</code> and <code>ArrayList</code>.</li>
