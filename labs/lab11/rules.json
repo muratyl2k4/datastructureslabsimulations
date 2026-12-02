@@ -1,0 +1,27 @@
+{
+  "forbidPackage": true,
+  "allowedJavaUtil": ["List", "ArrayList"],
+  "forbidLoops": false,
+  "forbidStreams": false,
+  "failGradeOnStaticViolation": true,
+  "forbidPatterns": [
+    {
+      "id": "no-treeset-treemap",
+      "label": "No TreeSet / TreeMap / Collections.sort / Arrays.sort",
+      "pattern": "\\b(TreeSet|TreeMap|HashSet|HashMap|Collections\\.sort|Arrays\\.sort)\\b",
+      "message": "Do not use Java built-in sets, maps, or sorting utilities; use your AVLTree."
+    }
+  ],
+  "requiredSnippets": [
+    {
+      "id": "mylist-interface",
+      "label": "interface MyList<E> unchanged",
+      "code": "interface MyList<E> { int size(); boolean isEmpty(); }"
+    },
+    {
+      "id": "mysearchtree-interface",
+      "label": "interface MySearchTree<E extends Comparable<E>> unchanged",
+      "code": "interface MySearchTree<E extends Comparable<E>> extends MyList<E> { boolean insert(E e); boolean remove(E e); boolean contains(E e); E min(); E max(); int height(); List<E> inorder(); List<E> preorder(); List<E> postorder(); }"
+    }
+  ]
+}

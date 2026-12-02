@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AÖYS — CSE201 Data Structures VPL Sandbox</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <!-- CodeMirror 5 + FoldGutter for authentic VPL Java editing -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/eclipse.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.css" />
+</head>
+<body>
+  <!-- Top AÖYS Navbar -->
+  <header class="topbar" id="topbar">
+    <div class="topbar-left">
+      <button id="sidebarToggle" class="icon-btn" title="Lab listesini aç/kapat" aria-label="Menu">☰</button>
+      <span class="brand">AÖYS</span>
+      <nav class="top-nav">
+        <a href="#" class="nav-link" id="navHome">Ana sayfa</a>
+        <a href="#" class="nav-link active" id="navCourse">CSE201_27G</a>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="lab-timer" title="100 dakikalık lab zamanlayıcısı">
+        <span class="timer-label">⏱</span>
+        <span id="timerDisplay">100:00</span>
+        <button id="timerToggleBtn" class="timer-btn" title="Başlat / Duraklat">▶</button>
+        <button id="timerResetBtn" class="timer-btn" title="Sıfırla">↺</button>
+      </div>
+      <div class="jdk-pill" id="jdkStatus" title="Java Compiler durumu">JDK kontrol ediliyor...</div>
+      <div class="avatar-pill" title="GS">GS</div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left Course Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="course-code">CSE201_27G</div>
+        <div class="course-name">Data Structures — Sandbox</div>
+      </div>
+      <div class="sidebar-section-title">VPL Sandbox Labs</div>
+      <ul class="lab-list" id="labList">
+        <li class="lab-list-empty">Lablar yükleniyor...</li>
+      </ul>
+      <div class="sidebar-footer">
+        <div class="hint-box">
+          <strong>Yeni Lab Ekleme</strong>
+          <p>Yeni bir prelab dosyası paylaştığında lab + unit testler otomatik olarak buraya eklenir.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main-content" id="mainContent">
+      <div class="vpl-card" id="vplCard">
+        <!-- Breadcrumb & Title -->
+        <div class="vpl-page-header" id="vplPageHeader">
+          <div class="breadcrumb" id="breadcrumb">CSE201_27G / Sandbox / ...</div>
+          <div class="vpl-title-row">
+            <div class="vpl-icon" aria-hidden="true"><span>VPL</span></div>
+            <h1 class="vpl-title" id="labHeaderTitle">Lab Sandbox</h1>
+            <div class="header-grade-badge hidden" id="headerGradeBadge"></div>
+          </div>
+
+          <!-- Moodle VPL 4 Tabs -->
+          <div class="vpl-tabs" role="tablist">
+            <button class="vpl-tab active" data-tab="description" role="tab">
+              <span class="tab-ico">📄</span> Description
+            </button>
+            <button class="vpl-tab" data-tab="submission" role="tab">
+              <span class="tab-ico">📤</span> Submission
+            </button>
+            <button class="vpl-tab" data-tab="edit" role="tab">
+              <span class="tab-ico">⌨️</span> Düzenle
+            </button>
+            <button class="vpl-tab" data-tab="view" role="tab">
+              <span class="tab-ico">📋</span> Submission view
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 1: DESCRIPTION -->
+        <section class="tab-panel active" id="panel-description">
+          <div class="meta-strip" id="metaStrip"></div>
+          <article class="lab-doc" id="labDescription"></article>
+
+          <div class="requested-files-section">
+            <h2>Requested files</h2>
+            <div class="req-file-header">
+              <strong id="reqFileName">LabXX.java</strong>
+              <div class="req-file-actions">
+                <a id="reqDownloadLink" class="btn btn-sm btn-outline" href="#">⬇ Download</a>
+                <button id="openInEditorBtn" class="btn btn-sm btn-primary">⌨️ Düzenle sekmesinde aç</button>
+              </div>
+            </div>
+            <div class="code-viewer" id="starterCodeViewer"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: SUBMISSION (File Upload) -->
+        <section class="tab-panel" id="panel-submission">
+          <div class="submission-upload-box">
+            <h2>Dosya Yükle (Submission)</h2>
+            <p class="muted">
+              Bilgisayarındaki <code id="uploadExpectedName">LabXX.java</code> dosyasını yükleyip doğrudan kaydedebilir
+              veya değerlendirebilirsin; ya da <strong>Düzenle</strong> sekmesinde doğrudan kodlayabilirsin.
+            </p>
+            <div class="dropzone" id="dropzone">
+              <div class="dropzone-icon">📁</div>
+              <p><strong>Dosyayı buraya sürükle</strong> veya seçmek için tıkla</p>
+              <input type="file" id="fileInput" accept=".java,.txt" hidden />
+              <span class="dropzone-sub" id="selectedFileLabel">Henüz dosya seçilmedi</span>
+            </div>
+            <div class="upload-actions">
+              <button class="btn btn-outline" id="uploadSaveBtn" disabled>💾 Kaydet</button>
+              <button class="btn btn-primary" id="uploadEvalBtn" disabled>✅ Kaydet ve Evaluate Et</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: DÜZENLE (AUTHENTIC MOODLE VPL IDE) -->
+        <section class="tab-panel" id="panel-edit">
+          <div class="vpl-ide-shell" id="vplIdeShell">
+            <!-- Classic Moodle VPL Gray Icon Toolbar -->
+            <div class="vpl-toolbar">
+              <div class="vpl-toolbar-left">
+                <!-- + More menu -->
+                <div class="vpl-menu-wrap">
+                  <button class="vpl-tbtn" id="btnMoreMenu" title="Dosya ve Editör İşlemleri (+)">
+                    <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
+                  </button>
+                  <div class="vpl-dropdown hidden" id="moreDropdown">
+                    <button class="vpl-drop-item" id="btnFontInc">🔍 Yazı Tipini Büyüt (A+)</button>
+                    <button class="vpl-drop-item" id="btnFontDec">🔍 Yazı Tipini Küçült (A-)</button>
+                    <div class="vpl-drop-sep"></div>
+                    <button class="vpl-drop-item" id="btnDownloadCurrent">⬇ Güncel Dosyayı İndir (.java)</button>
+                    <button class="vpl-drop-item danger" id="btnReset">↺ Başlangıç Koduna Sıfırla</button>
+                  </div>
+                </div>
+
+                <!-- Save -->
+                <button class="vpl-tbtn" id="btnSave" title="Kaydet (Ctrl+S)">
+                  <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M2 1h9.5L14 3.5V14a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1zm2 1v4h6V2H4zm-1 7v5h9V9H3zm2 1h5v1H5v-1z"/></svg>
+                </button>
+
+                <!-- Run (Rocket) -->
+                <button class="vpl-tbtn" id="btnRun" title="Çalıştır — main() (Run)">
+                  <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M10.8 1.3c1.8-.3 3.3-.2 3.9.4.6.6.7 2.1.4 3.9-.4 2.1-1.6 4.1-3.4 5.9l-.6.6-2.9-2.9-1.1 1.1 1 1-1.9 1.9-1.2-1.2-2.2 1.4 1.4-2.2-1.2-1.2 1.9-1.9 1 1 1.1-1.1-2.9-2.9.6-.6c1.8-1.8 3.8-3 5.9-3.4zm-.3 3.2a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/></svg>
+                </button>
+
+                <!-- Evaluate (Checkmark + Counter) -->
+                <button class="vpl-tbtn vpl-tbtn-wide" id="btnEvaluate" title="Değerlendir (Evaluate)">
+                  <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M2 2h12v12H2V2zm1.5 1.5v9h9v-9h-9zm7.8 2.3L7 10.1 4.7 7.8l1-1L7 8.1l3.3-3.3 1 1z"/></svg>
+                  <span id="evalCountBadge">0</span>
+                </button>
+
+                <!-- Comments / Evaluation panel toggle -->
+                <button class="vpl-tbtn" id="btnToggleEvalPane" title="Değerlendirme Sonuçlarını Aç/Kapat">
+                  <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M2 2h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6l-3.5 3V12H2a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zm2.5 4.2a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zm3.5 0a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6zm3.5 0a.8.8 0 1 0 0 1.6.8.8 0 0 0 0-1.6z"/></svg>
+                </button>
+
+                <!-- Console >_ toggle -->
+                <button class="vpl-tbtn" id="btnToggleConsolePane" title="Konsol Çıktısını Aç/Kapat (>_)">
+                  <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M2 3l5 4.5L2 12l1.2 1.2L9.5 7.5 3.2 1.8 2 3zm6 9.5h6V11H8v1.5z"/></svg>
+                </button>
+
+                <!-- Fullscreen -->
+                <button class="vpl-tbtn" id="btnFullscreen" title="Tam Ekran Aç/Kapat">
+                  <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M2 2h4.5v1.5H4.6l3 3-1.1 1.1-3-3v1.9H2V2zm12 0v4.5h-1.5V4.6l-3 3-1.1-1.1 3-3H9.5V2H14zM2 14V9.5h1.5v1.9l3-3 1.1 1.1-3 3h1.9V14H2zm12 0H9.5v-1.5h1.9l-3-3 1.1-1.1 3 3V9.5H14V14z"/></svg>
+                </button>
+
+                <!-- Help -->
+                <button class="vpl-tbtn" id="btnHelp" title="Kısayollar ve Yardım">
+                  <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 2C5.9 2 4.5 3.3 4.5 5h1.8c0-.8.6-1.4 1.6-1.4.9 0 1.5.5 1.5 1.2 0 .6-.3 1-1 1.4-1 .6-1.4 1.2-1.4 2.4v.4h1.8v-.3c0-.7.3-1.1 1.1-1.6.9-.5 1.5-1.3 1.5-2.4C11.4 3.1 10 2 8 2zm-.9 8.7v2h1.9v-2H7.1z"/></svg>
+                </button>
+
+                <span class="vpl-save-pill" id="saveIndicator">Kaydedildi</span>
+                <span class="vpl-status-msg" id="consoleStatus"></span>
+              </div>
+
+              <div class="vpl-toolbar-right">
+                <button class="vpl-user-badge" id="btnStudentName" title="Adını değiştirmek için tıkla" style="cursor:pointer;">
+                  <svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M8 8a3.2 3.2 0 1 0 0-6.4A3.2 3.2 0 0 0 8 8zm0 1.4c-2.7 0-5.4 1.3-5.4 3.6V14h10.8v-1c0-2.3-2.7-3.6-5.4-3.6z"/></svg>
+                  <span id="studentNameLabel">Öğrenci</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Two-Pane Resizable Split Area: Left Editor | Draggable Splitter | Right Description/Eval/Console -->
+            <div class="vpl-split-container" id="vplSplitContainer">
+              <!-- LEFT PANE: File Tab + Code Editor -->
+              <div class="vpl-left-pane" id="vplLeftPane">
+                <div class="vpl-file-tabs">
+                  <div class="vpl-file-tab active">
+                    <span id="ideFileName">LabXX.java</span>
+                    <span class="vpl-shield" title="Requested file (zorunlu dosya)">🛡️</span>
+                  </div>
+                </div>
+
+                <div class="vpl-editor-wrap" id="editorHost">
+                  <textarea id="codeTextarea" spellcheck="false"></textarea>
+                  <div class="vpl-cursor-badge" id="cursorBadge">Ln 1, Col 1 &nbsp;Java</div>
+                </div>
+              </div>
+
+              <!-- DRAGGABLE VERTICAL SPLITTER -->
+              <div class="vpl-splitter" id="vplSplitter" title="Sürükleyerek genişliği ayarla (çift tıkla: %50)">
+                <div class="vpl-splitter-grip"></div>
+              </div>
+
+              <!-- RIGHT PANE: Collapsible Description + Evaluation + Console -->
+              <div class="vpl-right-pane" id="vplRightPane">
+                <!-- Right-edge collapse toggle just like Moodle VPL -->
+                <button class="vpl-collapse-right-btn" id="btnCollapseRight" title="Sağ paneli daralt / aç">▸</button>
+
+                <div class="vpl-right-scroll" id="vplRightScroll">
+                  <!-- Accordion 1: Evaluation (starts collapsed, auto-opens on Evaluate) -->
+                  <div class="vpl-accordion" id="accEvaluation">
+                    <button class="vpl-acc-header" data-acc="accEvaluation">
+                      <span class="acc-arrow">▸</span>
+                      <span>Evaluation</span>
+                      <span class="acc-badge hidden" id="accEvalBadge"></span>
+                    </button>
+                    <div class="vpl-acc-body hidden" id="accEvalBody">
+                      <div id="evalSummaryContainer" class="empty-eval">
+                        Henüz değerlendirme yapılmadı. Üstteki <strong>☑️ Evaluate</strong> butonuna tıkla.
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Accordion 2: Console / Run Output (starts collapsed, auto-opens on Run) -->
+                  <div class="vpl-accordion" id="accConsole">
+                    <button class="vpl-acc-header" data-acc="accConsole">
+                      <span class="acc-arrow">▸</span>
+                      <span>Console / Run Output</span>
+                    </button>
+                    <div class="vpl-acc-body hidden" id="accConsoleBody">
+                      <div class="stdin-wrap">
+                        <label class="muted small" for="stdinInput">Run Input (stdin — opsiyonel):</label>
+                        <textarea id="stdinInput" class="stdin-box" rows="2" placeholder="main() için standart girdi..."></textarea>
+                      </div>
+                      <pre class="terminal-pre" id="terminalOutput">Henüz bir çalıştırma yapılmadı.</pre>
+                    </div>
+                  </div>
+
+                  <!-- Accordion 3: Description (OPEN BY DEFAULT just like screenshot!) -->
+                  <div class="vpl-accordion open" id="accDescription">
+                    <button class="vpl-acc-header" data-acc="accDescription">
+                      <span class="acc-arrow">▾</span>
+                      <span>Description</span>
+                    </button>
+                    <div class="vpl-acc-body" id="accDescBody">
+                      <div class="lab-doc vpl-side-doc" id="ideSpecContent"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SUBMISSION VIEW -->
+        <section class="tab-panel" id="panel-view">
+          <div id="submissionViewContent">
+            <div class="empty-eval">Henüz değerlendirilmiş bir gönderim yok. <strong>Düzenle</strong> sekmesinden <strong>☑️ Evaluate</strong> butonuna basarak ilk değerlendirmeni yapabilirsin.</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal-backdrop hidden" id="helpModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong>VPL Editör Kısayolları</strong>
+        <button class="icon-btn-sm" id="closeHelpModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <ul>
+          <li><code>Ctrl + S</code> — Kodu kaydet</li>
+          <li><code>Ctrl + Enter</code> — Evaluate (tüm unit testleri koş)</li>
+          <li><code>Tab</code> — 4 boşluk girinti</li>
+          <li><strong>Ortadaki ayırıcı çizgiyi</strong> sürükleyerek Editör / Description genişliğini ayarlayabilir, çift tıklayarak %50-%50 yapabilirsin.</li>
+          <li><strong>Satır numaralarının yanındaki oklar (▾)</strong> ile metot ve blokları katlayabilirsin.</li>
+          <li>Sağ üstteki <strong>⤢ Tam Ekran</strong> butonu gerçek VPL tam ekran modunu açar.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- CodeMirror 5 + FoldGutter Scripts (gracefully optional if offline) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/foldgutter.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/brace-fold.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/fold/comment-fold.min.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,417 @@
+<div class="cse-banner">
+  <div class="cse-eyebrow">CSE201 DATA STRUCTURES</div>
+  <h1>Lab 11: AVL Trees</h1>
+</div>
+
+<div class="signatures-box">
+  <div class="signatures-title">SIGNATURES AT A GLANCE</div>
+  <pre>public static int[] uniqueSorted(int[] data, MySearchTree&lt;Integer&gt; tree)
+public static List&lt;Integer&gt; inRange(MySearchTree&lt;Integer&gt; tree, int lo, int hi)</pre>
+</div>
+
+<h2>Objective</h2>
+<p>A binary search tree keeps smaller elements to the left and larger ones to the right, so every search follows a single path from the root down to a leaf. Its speed therefore depends on its height: if elements arrive in sorted order, a plain binary search tree degenerates into a chain of height <code>n - 1</code>, and every operation degrades to <code>O(n)</code>. An <strong>AVL tree</strong> repairs itself with rotations on the way back up from every insertion and deletion, keeping its height strictly <code>O(log n)</code> whatever order the elements arrive in.</p>
+<p>In this lab you will build an AVL tree in two clean layers:</p>
+<ol>
+  <li><strong>Layer 1 — Binary Search Tree:</strong> implement searching, insertion, all three cases of deletion (using the <strong>inorder successor</strong>), <code>min</code>, <code>max</code>, and the three depth-first traversals in the recursive "return the new subtree root" style, with no parent pointers.</li>
+  <li><strong>Layer 2 — AVL Balancing:</strong> maintain a stored <code>height</code> in every node, compute balance factors, implement single and double rotations (<code>rotateLeft</code>, <code>rotateRight</code>), and wire <code>balance(n)</code> into the last line of both <code>insertNode</code> and <code>deleteNode</code> so imbalances — including cascading deletions — are repaired automatically.</li>
+  <li>Use your search tree through its interface to solve two short problems.</li>
+</ol>
+<p>All of your work goes in the provided <code>Lab11.java</code> file.</p>
+
+<div class="contract-box">
+  <h3>The Grading Contract</h3>
+  <p>The tests never read what your program prints. They call your methods and compare the results with this specification.</p>
+  <ul>
+    <li>Class names, method names, parameter types, parameter order, and return types must match this document exactly.</li>
+    <li>The tests also read the <strong>fields</strong> listed for each class (<code>root</code>, <code>size</code>, <code>element</code>, <code>left</code>, <code>right</code>, <code>height</code>), so their names and types must match too.</li>
+    <li>The tests compare <strong><code>preorder()</code></strong> — which pins down the exact shape of the tree — and verify every node's stored <code>height</code> and balance factor after every operation, so follow the successor and rotation rules in this document exactly.</li>
+    <li>Return values, not printed text, are graded.</li>
+    <li>A file that does not compile earns no points, so save and evaluate early rather than in the last minute.</li>
+  </ul>
+</div>
+
+<h2>General Rules</h2>
+<ul>
+  <li>Write everything in <code>Lab11.java</code>. Only <code>Lab11</code> is <code>public</code>. <code>AVLNode</code> and <code>AVLTree</code> are separate top-level classes in the same file — never classes declared inside another class.</li>
+  <li>Do not add a package declaration.</li>
+  <li><strong>From <code>java.util</code> you may use only <code>List</code> and <code>ArrayList</code></strong>, to build and return the lists from <code>inorder</code>, <code>preorder</code>, <code>postorder</code>, and <code>inRange</code>. Add <code>import java.util.ArrayList;</code> next to the import that is already there. Do not use <code>TreeSet</code>, <code>TreeMap</code>, <code>HashSet</code>, <code>HashMap</code>, <code>Arrays.sort</code>, <code>Collections.sort</code> or any other collection.</li>
+  <li><strong>No exceptions.</strong> No method in this lab throws anything. When a request cannot be satisfied, the method returns the value stated for it below.</li>
+  <li><strong>The tree is a set.</strong> Every element is unique. Inserting an element that is already stored returns <code>false</code> and changes nothing.</li>
+  <li><code>null</code> is never stored. <code>insert(null)</code>, <code>remove(null)</code> and <code>contains(null)</code> return <code>false</code> and change nothing.</li>
+  <li>Removing or inspecting an empty tree: <code>min()</code> and <code>max()</code> return <code>null</code>, <code>height()</code> returns <code>-1</code>, and every traversal returns a new empty list.</li>
+  <li>Do not print from required methods. A <code>main</code> method may be used for experiments and is not tested.</li>
+</ul>
+
+<h2>A Note on the Prelab</h2>
+<p>This lab follows the Session 11 Pre-Lab Review closely — every rule, formula, and worked example below comes directly from Sections 1 to 6 of the prelab:</p>
+<ul>
+  <li>Each element is its own key, compared with <code>compareTo</code>, and duplicates are rejected (set semantics).</li>
+  <li>Deletion of a node with two children always uses the <strong>inorder successor</strong> (Section 2), never the predecessor.</li>
+  <li>An empty subtree has height <code>-1</code> and a leaf has height <code>0</code> (Section 4), matching <code>height()</code> from Lab 6.</li>
+  <li>When a deletion produces a heavy child with balance factor <code>0</code>, a <strong>single rotation</strong> is used (Section 5: <code>b(n.left) &gt;= 0</code> and <code>b(n.right) &lt;= 0</code>).</li>
+  <li>The prelab's Page 5–6 double-rotation trace (<code>insert 54</code>) and Page 7 cascading-deletion trace (<code>delete 12</code>) appear verbatim in the examples and in the grading tests.</li>
+</ul>
+
+<h2>What is already in the file</h2>
+<p><code>Lab11.java</code> begins with <code>import java.util.List;</code> and contains two interfaces. <strong>Do not change them.</strong></p>
+<pre><code>interface MyList&lt;E&gt; {
+    int size();
+    boolean isEmpty();
+}
+
+interface MySearchTree&lt;E extends Comparable&lt;E&gt;&gt; extends MyList&lt;E&gt; {
+    boolean insert(E e);
+    boolean remove(E e);
+    boolean contains(E e);
+    E min();
+    E max();
+    int height();
+    List&lt;E&gt; inorder();
+    List&lt;E&gt; preorder();
+    List&lt;E&gt; postorder();
+}</code></pre>
+
+<p><code>E extends Comparable&lt;E&gt;</code> means every element you put in the tree has a <code>compareTo</code> method, just like in Labs 7 and 8. <code>MyList</code> is the same root interface as in Labs 5, 6, 7, 8 and 10, so the search tree joins the same hierarchy — and next session's red-black tree will implement <code>MySearchTree</code> as well:</p>
+<pre><code>MyList&lt;E&gt;
+├── MyStack&lt;E&gt;, MyQueue&lt;E&gt;         (Lab 5)
+├── MyCompleteTree&lt;E&gt;              (Lab 6)
+├── MyPriorityQueue&lt;E&gt;             (Labs 7 &amp; 8)
+├── MyMap&lt;K, V&gt;                    (Lab 10)
+└── MySearchTree&lt;E&gt;                (Lab 11)
+    └── AVLTree&lt;E&gt;</code></pre>
+
+<table>
+  <thead>
+    <tr><th>Method</th><th>Behaviour</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>boolean insert(E e)</code></td><td>Inserts <code>e</code> and rebalances the tree. Returns <code>false</code> if <code>e</code> is <code>null</code> or already present; otherwise increases <code>size</code> and returns <code>true</code></td></tr>
+    <tr><td><code>boolean remove(E e)</code></td><td>Removes <code>e</code> (using the inorder successor when the node has two children) and rebalances the tree. Returns <code>false</code> if <code>e</code> is <code>null</code> or absent; otherwise decreases <code>size</code> and returns <code>true</code></td></tr>
+    <tr><td><code>boolean contains(E e)</code></td><td>Returns <code>true</code> when <code>e</code> is stored, <code>false</code> when <code>e</code> is <code>null</code> or absent</td></tr>
+    <tr><td><code>E min()</code></td><td>Returns the smallest element in the tree, or <code>null</code> when empty</td></tr>
+    <tr><td><code>E max()</code></td><td>Returns the largest element in the tree, or <code>null</code> when empty</td></tr>
+    <tr><td><code>int height()</code></td><td>Returns the height of the tree: <code>-1</code> when empty, <code>0</code> for a single node, otherwise <code>root.height</code></td></tr>
+    <tr><td><code>List&lt;E&gt; inorder()</code></td><td>Left subtree, then node, then right subtree — always sorted in strictly ascending order</td></tr>
+    <tr><td><code>List&lt;E&gt; preorder()</code></td><td>Node, then left subtree, then right subtree — uniquely determines the tree's exact shape</td></tr>
+    <tr><td><code>List&lt;E&gt; postorder()</code></td><td>Left subtree, then right subtree, then node</td></tr>
+    <tr><td><code>int size()</code></td><td>The number of elements stored in the tree</td></tr>
+    <tr><td><code>boolean isEmpty()</code></td><td><code>true</code> when there are no elements</td></tr>
+  </tbody>
+</table>
+<p><strong>Java rule:</strong> a method that implements an interface method must be declared <code>public</code>. Add <code>import java.util.ArrayList;</code> next to <code>import java.util.List;</code> at the top of <code>Lab11.java</code>.</p>
+
+<h2>Part 1: AVLNode</h2>
+<p>Write a top-level class <code>AVLNode&lt;E&gt;</code>. Unlike Lab 6's <code>BinaryNode</code>, an AVL node has <strong>no <code>parent</code> pointer</strong>: the recursive return-the-new-root pattern links every child back to its parent automatically, and every node stores its own <code>height</code> so balance factors can be computed in <code>O(1)</code> time.</p>
+<table>
+  <thead>
+    <tr><th>Field</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>E element</code></td><td>The element stored in this node</td></tr>
+    <tr><td><code>AVLNode&lt;E&gt; left</code></td><td>The left child, or <code>null</code></td></tr>
+    <tr><td><code>AVLNode&lt;E&gt; right</code></td><td>The right child, or <code>null</code></td></tr>
+    <tr><td><code>int height</code></td><td>The height of the subtree rooted at this node (<code>0</code> for a leaf)</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead>
+    <tr><th>Constructor</th><th>Behaviour</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>AVLNode(E element)</code></td><td>Creates a leaf node holding <code>element</code>, with <code>left = null</code>, <code>right = null</code>, and <code>height = 0</code></td></tr>
+  </tbody>
+</table>
+<p>This constructor is required, with this exact signature: the tests may create nodes directly with it.</p>
+
+<h2>Part 2: AVLTree — Layer 1 (Binary Search Tree)</h2>
+<p>Write <code>class AVLTree&lt;E extends Comparable&lt;E&gt;&gt; implements MySearchTree&lt;E&gt;</code>.</p>
+<table>
+  <thead>
+    <tr><th>Field</th><th>Meaning</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>AVLNode&lt;E&gt; root</code></td><td>The root node, or <code>null</code> when the tree is empty</td></tr>
+    <tr><td><code>int size</code></td><td>The number of elements in the tree</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead>
+    <tr><th>Constructor</th><th>Behaviour</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>AVLTree()</code></td><td>An empty AVL tree (<code>root = null</code>, <code>size = 0</code>)</td></tr>
+  </tbody>
+</table>
+
+<h3>The two-layer strategy</h3>
+<p>As Section 3 of the prelab explains, build and test Layer 1 as an ordinary binary search tree <strong>first</strong>, returning <code>n</code> at the end of <code>insertNode</code> and <code>deleteNode</code>. Once search, insertion, all three deletion cases, <code>min</code>, <code>max</code>, and the traversals work cleanly, Layer 2 simply replaces <code>return n;</code> with <code>return balance(n);</code>.</p>
+
+<table>
+  <thead>
+    <tr><th>Layer</th><th>Methods in <code>AVLTree</code></th><th>Knows about heights or rotations?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Layer 1: Binary search tree</td><td><code>insertNode</code>, <code>deleteNode</code>, <code>findMin</code>, <code>swap</code>, <code>contains</code>, <code>min</code>, <code>max</code>, traversals</td><td>No</td></tr>
+    <tr><td>Layer 2: AVL balancing</td><td><code>balance</code>, <code>rotateLeft</code>, <code>rotateRight</code>, <code>updateHeight</code>, <code>getHeight</code>, <code>balanceFactor</code></td><td>Yes</td></tr>
+  </tbody>
+</table>
+
+<h3>Required private methods for Layer 1</h3>
+<table>
+  <thead>
+    <tr><th>Private method</th><th>Behaviour</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>private AVLNode&lt;E&gt; insertNode(AVLNode&lt;E&gt; n, E e)</code></td><td>Inserts <code>e</code> into the subtree rooted at <code>n</code> and returns the new root of that subtree. When <code>n == null</code>, creates <code>new AVLNode&lt;&gt;(e)</code> and increments <code>size</code> (or track insertion via a boolean/size change so duplicates do not modify the tree). Ends with <code>return balance(n);</code> once Layer 2 is added</td></tr>
+    <tr><td><code>private AVLNode&lt;E&gt; deleteNode(AVLNode&lt;E&gt; n, E e)</code></td><td>Deletes <code>e</code> from the subtree rooted at <code>n</code> and returns the new root of that subtree. Handles all three cases below. Ends with <code>return balance(n);</code> once Layer 2 is added</td></tr>
+    <tr><td><code>private AVLNode&lt;E&gt; findMin(AVLNode&lt;E&gt; n)</code></td><td>Follows <code>left</code> links from a non-null node <code>n</code> until <code>n.left == null</code> and returns that leftmost node</td></tr>
+    <tr><td><code>private void swap(AVLNode&lt;E&gt; a, AVLNode&lt;E&gt; b)</code></td><td>Exchanges <code>a.element</code> and <code>b.element</code></td></tr>
+  </tbody>
+</table>
+
+<h3>The BST and Deletion Rules</h3>
+<p>Compare elements using <code>compareTo</code> only: <code>cmp &lt; 0</code> goes left, <code>cmp &gt; 0</code> goes right, <code>cmp == 0</code> means equal (already found).</p>
+<table>
+  <thead>
+    <tr><th>Deletion case at node <code>n</code></th><th>Required action</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>n</code> is a leaf (<code>n.left == null &amp;&amp; n.right == null</code>)</td><td>Return <code>null</code> (unlink the leaf)</td></tr>
+    <tr><td><code>n</code> has one child</td><td>Return that single non-null child (it replaces <code>n</code> under <code>n</code>'s parent)</td></tr>
+    <tr><td><code>n</code> has two children</td><td>Find the <strong>inorder successor</strong> <code>succ = findMin(n.right)</code>. Call <code>swap(n, succ)</code> so the element to delete moves to <code>succ</code>. Then recursively delete <code>e</code> from the right subtree: <code>n.right = deleteNode(n.right, e)</code>. Finally rebalance and return <code>balance(n)</code></td></tr>
+  </tbody>
+</table>
+
+<p><strong>Important detail for <code>insert</code> and <code>remove</code> return values:</strong> <code>insert(e)</code> must return <code>true</code> only when <code>e</code> was actually added (not when <code>e</code> was already in the tree), and <code>remove(e)</code> must return <code>true</code> only when <code>e</code> was actually present and removed. A clean way to know whether the tree changed without doing a separate search is to remember <code>int before = size;</code> before calling <code>root = insertNode(root, e);</code> (or <code>deleteNode</code>), update <code>size</code> inside the base case where a node is actually created or removed, and return <code>size != before</code>.</p>
+
+<p><strong>Careful when decreasing <code>size</code> in two-child deletion:</strong> In the two-child case, <code>swap(n, succ)</code> followed by <code>n.right = deleteNode(n.right, e)</code> will eventually hit the 0-child or 1-child case for <code>e</code> down in the right subtree. Decrease <code>size</code> <strong>only</strong> in the 0-child / 1-child removal branch — never in the two-child branch too, or <code>size</code> will drop by 2 instead of 1!</p>
+
+<p><strong>Why swapping with the successor works:</strong> The inorder successor is the smallest element in <code>n.right</code>, so it has no left child. After swapping elements, <code>e</code> sits at the leftmost node of <code>n.right</code> and is strictly smaller than every other element still in <code>n.right</code>. Running <code>deleteNode(n.right, e)</code> therefore follows left pointers straight down to that node and removes it via the 0-child or 1-child case — and on the way back up, every ancestor along that path is rebalanced automatically.</p>
+
+<p><strong>Inorder is sorted order; preorder is shape:</strong> In any BST, <code>inorder()</code> lists all elements in strictly ascending order, regardless of how the tree is shaped. Two trees with the exact same elements can have completely different shapes, and <code>preorder()</code> distinguishes them because it visits every root before its children. That is why every rule below that decides a tree's shape is fixed.</p>
+
+<h2>Part 3: AVLTree — Layer 2 (Heights, Balance Factors, and Rotations)</h2>
+
+<h3>Height and balance factor conventions</h3>
+<table>
+  <thead>
+    <tr><th>Definition</th><th>Convention in this lab</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Height of an empty subtree</td><td><code>-1</code> — <code>getHeight(null)</code> returns <code>-1</code></td></tr>
+    <tr><td>Height of a leaf</td><td><code>0</code> — <code>1 + max(-1, -1) = 0</code></td></tr>
+    <tr><td>Height of a node <code>n</code></td><td><code>1 + Math.max(getHeight(n.left), getHeight(n.right))</code>, stored in <code>n.height</code></td></tr>
+    <tr><td>Balance factor of <code>n</code></td><td><code>getHeight(n.left) - getHeight(n.right)</code>; balanced when <code>-1</code>, <code>0</code>, or <code>+1</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Required private methods for Layer 2</h3>
+<table>
+  <thead>
+    <tr><th>Private method</th><th>Behaviour</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>private int getHeight(AVLNode&lt;E&gt; n)</code></td><td>Returns <code>-1</code> if <code>n == null</code>, otherwise <code>n.height</code></td></tr>
+    <tr><td><code>private void updateHeight(AVLNode&lt;E&gt; n)</code></td><td>Sets <code>n.height = 1 + Math.max(getHeight(n.left), getHeight(n.right))</code></td></tr>
+    <tr><td><code>private int balanceFactor(AVLNode&lt;E&gt; n)</code></td><td>Returns <code>0</code> if <code>n == null</code>, otherwise <code>getHeight(n.left) - getHeight(n.right)</code></td></tr>
+    <tr><td><code>private AVLNode&lt;E&gt; rotateRight(AVLNode&lt;E&gt; z)</code></td><td>Lifts <code>y = z.left</code> to be the new subtree root, moves <code>y.right</code> to <code>z.left</code>, attaches <code>z</code> as <code>y.right</code>, updates <code>z</code>'s height <strong>first</strong>, then <code>y</code>'s height, and returns <code>y</code></td></tr>
+    <tr><td><code>private AVLNode&lt;E&gt; rotateLeft(AVLNode&lt;E&gt; z)</code></td><td>Mirror image of <code>rotateRight</code>: lifts <code>y = z.right</code>, moves <code>y.left</code> to <code>z.right</code>, attaches <code>z</code> as <code>y.left</code>, updates <code>z</code>'s height <strong>first</strong>, then <code>y</code>'s height, and returns <code>y</code></td></tr>
+    <tr><td><code>private AVLNode&lt;E&gt; balance(AVLNode&lt;E&gt; n)</code></td><td>Calls <code>updateHeight(n)</code>, computes <code>b = balanceFactor(n)</code>, applies the rotation rule from the table below if <code>b == 2</code> or <code>b == -2</code>, and returns the (possibly new) subtree root</td></tr>
+  </tbody>
+</table>
+
+<h3>Anatomy of a rotation</h3>
+<pre><code>rotateRight(z):                          rotateLeft(z):
+
+        z                  y                   z                    y
+       / \                / \                 / \                  / \
+      y   C     ---&gt;     A   z               A   y      ---&gt;      z   C
+     / \                    / \                 / \              / \
+    A   B                  B   C               B   C            A   B</code></pre>
+<p>Only three references change, and only <code>z</code> and <code>y</code> can change height. <strong>Always call <code>updateHeight(z)</code> before <code>updateHeight(y)</code></strong>: after the rotation <code>z</code> is a child of <code>y</code>, so <code>y</code>'s new height depends on <code>z</code>'s updated height.</p>
+
+<h3>The Four Imbalance Rules</h3>
+<table>
+  <thead>
+    <tr><th>At node <code>n</code></th><th>Heavy child's balance factor</th><th>Case &amp; required repair</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>balanceFactor(n) == +2</code> (left-heavy)</td><td><code>balanceFactor(n.left) &gt;= 0</code></td><td><strong>Left-Left:</strong> <code>return rotateRight(n);</code></td></tr>
+    <tr><td><code>balanceFactor(n) == +2</code> (left-heavy)</td><td><code>balanceFactor(n.left) &lt; 0</code></td><td><strong>Left-Right:</strong> <code>n.left = rotateLeft(n.left); return rotateRight(n);</code></td></tr>
+    <tr><td><code>balanceFactor(n) == -2</code> (right-heavy)</td><td><code>balanceFactor(n.right) &lt;= 0</code></td><td><strong>Right-Right:</strong> <code>return rotateLeft(n);</code></td></tr>
+    <tr><td><code>balanceFactor(n) == -2</code> (right-heavy)</td><td><code>balanceFactor(n.right) &gt; 0</code></td><td><strong>Right-Left:</strong> <code>n.right = rotateRight(n.right); return rotateLeft(n);</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Three mistakes to avoid</h3>
+<ul>
+  <li><strong>Updating <code>y</code>'s height before <code>z</code>'s height in a rotation.</strong> Because <code>z</code> moves below <code>y</code>, calling <code>updateHeight(y)</code> first reads <code>z</code>'s stale height and corrupts every height above it.</li>
+  <li><strong>Using strict <code>&gt; 0</code> / <code>&lt; 0</code> for the single-rotation cases.</strong> After an insertion, the heavy child never has balance factor <code>0</code> — but <strong>after a deletion it can</strong>. When <code>balanceFactor(n) == +2</code> and <code>balanceFactor(n.left) == 0</code>, you must do a <strong>single</strong> <code>rotateRight(n)</code> (not a double rotation). That is why the table uses <code>&gt;= 0</code> and <code>&lt;= 0</code>.</li>
+  <li><strong>Forgetting to call <code>balance(n)</code> in <code>deleteNode</code>.</strong> Deletion can lower a subtree's height, and unlike insertion, a rotation after a deletion can itself lower the subtree's height further — so rebalancing may <strong>cascade</strong> all the way up to the root. Because every recursive call ends with <code>return balance(n);</code>, cascading happens automatically with zero extra code.</li>
+</ul>
+
+<h2>Worked Examples (From the Prelab)</h2>
+
+<h3>Example 1: The four 3-node rotation cases</h3>
+<table>
+  <thead>
+    <tr><th>Insertion sequence</th><th>Imbalance case</th><th><code>preorder()</code> after</th><th><code>height()</code></th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>30, 20, 10</code></td><td>Left-Left (single right rotation at 30)</td><td><code>[20, 10, 30]</code></td><td><code>1</code></td></tr>
+    <tr><td><code>10, 20, 30</code></td><td>Right-Right (single left rotation at 10)</td><td><code>[20, 10, 30]</code></td><td><code>1</code></td></tr>
+    <tr><td><code>30, 10, 20</code></td><td>Left-Right (left at 10, then right at 30)</td><td><code>[20, 10, 30]</code></td><td><code>1</code></td></tr>
+    <tr><td><code>10, 30, 20</code></td><td>Right-Left (right at 30, then left at 10)</td><td><code>[20, 10, 30]</code></td><td><code>1</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Example 2: Sorted insertion <code>1, 2, 3, 4, 5, 6, 7</code> (Prelab p. 7)</h3>
+<p>A plain BST would build a right-leaning chain of height 6. Your AVL tree stays completely balanced:</p>
+<table>
+  <thead>
+    <tr><th>After inserting</th><th>Rotation triggered</th><th><code>preorder()</code></th><th><code>height()</code></th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>1, 2</code></td><td>none</td><td><code>[1, 2]</code></td><td><code>1</code></td></tr>
+    <tr><td><code>3</code></td><td>RR at <code>1</code></td><td><code>[2, 1, 3]</code></td><td><code>1</code></td></tr>
+    <tr><td><code>4</code></td><td>none</td><td><code>[2, 1, 3, 4]</code></td><td><code>2</code></td></tr>
+    <tr><td><code>5</code></td><td>RR at <code>3</code></td><td><code>[2, 1, 4, 3, 5]</code></td><td><code>2</code></td></tr>
+    <tr><td><code>6</code></td><td>RR at <code>2</code></td><td><code>[4, 2, 1, 3, 5, 6]</code></td><td><code>2</code></td></tr>
+    <tr><td><code>7</code></td><td>RR at <code>5</code></td><td><code>[4, 2, 1, 3, 6, 5, 7]</code></td><td><code>2</code></td></tr>
+  </tbody>
+</table>
+<p>Final <code>inorder()</code> is <code>[1, 2, 3, 4, 5, 6, 7]</code> and <code>postorder()</code> is <code>[1, 3, 2, 5, 7, 6, 4]</code>.</p>
+
+<h3>Example 3: Left-Right double rotation on <code>insert(54)</code> (Prelab pp. 5–6)</h3>
+<p>Insert <code>44, 17, 78, 32, 50, 88, 48, 62</code> in that order. No rotation occurs, producing the exact AVL tree from Page 5 of the prelab:</p>
+<pre><code>BEFORE insert(54):                               AFTER insert(54): (LR at 78; 62 rises)
+
+        44 (h=3, b=-1)                                   44 (h=3, b=-1)
+       /  \                                             /  \
+     17    78 (h=2, b=+1)                             17    62 (h=2, b=0)
+       \   / \                                          \   / \
+       32 50  88                                        32 50  78
+          / \                                              /\    \
+         48  62                                           48 54   88</code></pre>
+<ul>
+  <li>Before <code>insert(54)</code>: <code>preorder()</code> is <code>[44, 17, 32, 78, 50, 48, 62, 88]</code>, <code>height()</code> is <code>3</code>.</li>
+  <li>After <code>insert(54)</code>: <code>78</code> has <code>b = +2</code> and <code>50</code> has <code>b = -1</code> (Left-Right). <code>rotateLeft(50)</code> lifts <code>62</code>, then <code>rotateRight(78)</code> puts <code>62</code> under <code>44</code>.</li>
+  <li>After <code>insert(54)</code>: <code>preorder()</code> is <code>[44, 17, 32, 62, 50, 48, 54, 78, 88]</code>, <code>height()</code> stays <code>3</code>.</li>
+</ul>
+
+<h3>Example 4: Cascading deletion — <code>remove(12)</code> triggers two rotations (Prelab p. 7)</h3>
+<p>Insert <code>8, 5, 11, 3, 7, 10, 12, 2, 4, 6, 9, 1</code> in that order. No rotation occurs; <code>height()</code> is <code>4</code> and <code>preorder()</code> is <code>[8, 5, 3, 2, 1, 4, 7, 6, 11, 10, 9, 12]</code>.</p>
+<pre><code>BEFORE remove(12) (height 4):                    AFTER remove(12) (height 3, two rotations):
+
+              8                                                5
+            /   \                                            /   \
+           5     11                                         3     8
+          / \    / \                                       / \   / \
+         3   7  10  12                                    2   4 7   10
+        / \ /  /                                         /     /   /  \
+       2  4 6 9                                         1     6   9   11
+      /
+     1</code></pre>
+<ul>
+  <li>Deleting <code>12</code> leaves node <code>11</code> with <code>b = +2</code> and <code>b(10) = +1</code>: <code>rotateRight(11)</code> lifts <code>10</code>, reducing that subtree's height from <code>2</code> to <code>1</code>.</li>
+  <li>Returning to the root <code>8</code>, now <code>left = 5 (h=3)</code> and <code>right = 10 (h=1)</code>, so <code>b(8) = +2</code> and <code>b(5) = +1</code>: a second rotation <code>rotateRight(8)</code> lifts <code>5</code> to the root.</li>
+  <li>After <code>remove(12)</code>: <code>preorder()</code> is <code>[5, 3, 2, 1, 4, 8, 7, 6, 10, 9, 11]</code> and <code>height()</code> drops from <code>4</code> to <code>3</code>.</li>
+</ul>
+
+<h3>Example 5: Equal-children deletion (<code>b(child) == 0</code>)</h3>
+<p>Insert <code>20, 10, 30, 5, 15</code>, then call <code>remove(30)</code>. Node <code>20</code> has <code>b = +2</code> and its left child <code>10</code> has <code>b = 0</code>. By the <code>&gt;= 0</code> rule, a single <code>rotateRight(20)</code> lifts <code>10</code>, giving <code>preorder()</code> = <code>[10, 5, 20, 15]</code>.</p>
+
+<h2>Part 4: Using Your Search Tree</h2>
+<p>In this part, the two methods are <code>static</code> methods of the public class <code>Lab11</code>.</p>
+<p>Each receives a <code>MySearchTree&lt;Integer&gt;</code> parameter. Do not create a different tree in its place; work through the parameter you are given.</p>
+
+<h3>Problem 1: uniqueSorted</h3>
+<div class="sig-line">public static int[] uniqueSorted(int[] data, MySearchTree&lt;Integer&gt; tree)</div>
+<p>Return a new <code>int[]</code> containing the distinct values of <code>data</code> in strictly ascending order. <code>tree</code> arrives already created and empty, and is never <code>null</code>. Insert every element of <code>data</code> into <code>tree</code>, then read them back with <code>tree.inorder()</code>. <strong>Do not modify <code>data</code>.</strong></p>
+<ul>
+  <li><code>null</code> returns <code>null</code>.</li>
+  <li>An empty array returns an empty array.</li>
+</ul>
+<table>
+  <thead>
+    <tr><th>Call</th><th>Result</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>uniqueSorted([5, 1, 5, -2, 3, 1], tree)</code></td><td><code>[-2, 1, 3, 5]</code></td></tr>
+    <tr><td><code>uniqueSorted([4, 4, 4], tree)</code></td><td><code>[4]</code></td></tr>
+    <tr><td><code>uniqueSorted([], tree)</code></td><td><code>[]</code></td></tr>
+    <tr><td><code>uniqueSorted(null, tree)</code></td><td><code>null</code></td></tr>
+  </tbody>
+</table>
+
+<h3>Problem 2: inRange</h3>
+<div class="sig-line">public static List&lt;Integer&gt; inRange(MySearchTree&lt;Integer&gt; tree, int lo, int hi)</div>
+<p>Return a new <code>List&lt;Integer&gt;</code> containing every element <code>x</code> currently stored in <code>tree</code> such that <code>lo &lt;= x &amp;&amp; x &lt;= hi</code>, in strictly ascending order.</p>
+<ul>
+  <li>If <code>tree</code> is <code>null</code>, empty, or <code>lo &gt; hi</code>, return an empty list.</li>
+  <li>Do not modify <code>tree</code>.</li>
+</ul>
+<table>
+  <thead>
+    <tr><th>Tree elements</th><th>Call</th><th>Result</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><code>{8, 17, 28, 32, 44, 54, 65, 82, 88, 97}</code></td><td><code>inRange(tree, 30, 70)</code></td><td><code>[32, 44, 54, 65]</code></td></tr>
+    <tr><td><code>{8, 17, 28, 32, 44, 54, 65, 82, 88, 97}</code></td><td><code>inRange(tree, 17, 32)</code></td><td><code>[17, 28, 32]</code></td></tr>
+    <tr><td><code>{8, 17, 28}</code></td><td><code>inRange(tree, 50, 10)</code></td><td><code>[]</code></td></tr>
+    <tr><td><code>null</code></td><td><code>inRange(null, 0, 10)</code></td><td><code>[]</code></td></tr>
+  </tbody>
+</table>
+
+<h2>Something to Think About</h2>
+<p>In <code>inRange</code> above, using <code>tree.inorder()</code> visits every element in <code>O(n)</code> time. If <code>inRange</code> were a method inside <code>AVLTree</code> itself with access to <code>AVLNode</code>, how could it skip entire subtrees whose elements are guaranteed to be less than <code>lo</code> or greater than <code>hi</code>?</p>
+<p>Next session introduces <strong>red-black trees</strong>, which implement the same <code>MySearchTree</code> interface. An AVL tree keeps height strictly below <code>1.44 log₂ n</code> at the cost of possibly cascading rotations on deletion; a red-black tree allows height up to <code>2 log₂(n + 1)</code> but guarantees at most <code>O(1)</code> rotations on both insertion and deletion.</p>
+
+<h2>Required Edge Cases</h2>
+<p>Your implementation must correctly handle:</p>
+<ul>
+  <li>An empty tree: <code>size()</code> 0, <code>isEmpty()</code> true, <code>height()</code> -1, <code>min()</code> and <code>max()</code> return <code>null</code>, all traversals return empty lists</li>
+  <li><code>null</code> passed to <code>insert</code>, <code>remove</code>, and <code>contains</code></li>
+  <li>Inserting a duplicate element: returns <code>false</code>, <code>size</code> and tree shape unchanged</li>
+  <li>Removing an absent element, removing the only element in a 1-node tree, and reusing a tree after it has been emptied</li>
+  <li>Deleting a leaf, a node with only a left child, a node with only a right child, and a node with two children (including when the root has two children and when the inorder successor itself has a right child)</li>
+  <li>All four rotation cases (LL, RR, LR, RL), equal-child single rotation after deletion (<code>b = 0</code>), and cascading multi-rotation deletion</li>
+  <li>Inserting hundreds of elements in sorted or reverse-sorted order without degrading height (<code>height &lt; 1.44 log₂(n + 2)</code>)</li>
+  <li><code>null</code>, empty, and reversed-range inputs to <code>uniqueSorted</code> and <code>inRange</code></li>
+</ul>
+
+<h2>Suggested Order and Timing</h2>
+<p>The lab is 100 minutes. These are rough markers, not rules.</p>
+<table>
+  <thead>
+    <tr><th>Minutes</th><th>Work</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>0 – 10</td><td>Read the interfaces; write <code>AVLNode</code> and <code>AVLTree</code> fields and constructor</td></tr>
+    <tr><td>10 – 25</td><td>Layer 1: <code>insert</code>, <code>contains</code>, <code>min</code>, <code>max</code>, <code>inorder</code>, <code>preorder</code>, <code>postorder</code> (without balancing)</td></tr>
+    <tr><td>25 – 40</td><td>Layer 1: <code>findMin</code>, <code>swap</code>, and all three cases of <code>deleteNode</code>; verify as a plain BST</td></tr>
+    <tr><td>40 – 55</td><td>Layer 2: <code>getHeight</code>, <code>updateHeight</code>, <code>balanceFactor</code>, <code>rotateLeft</code>, <code>rotateRight</code></td></tr>
+    <tr><td>55 – 70</td><td>Layer 2: <code>balance</code>; wire <code>return balance(n)</code> into <code>insertNode</code> and <code>deleteNode</code>; test Examples 1–3</td></tr>
+    <tr><td>70 – 80</td><td>Test cascading deletion (Example 4) and equal-child deletion (Example 5)</td></tr>
+    <tr><td>80 – 90</td><td>Part 4: <code>uniqueSorted</code> and <code>inRange</code></td></tr>
+    <tr><td>90 – 100</td><td>Re-read the rules below and evaluate</td></tr>
+  </tbody>
+</table>
+
+<div class="checklist-box">
+  <h3>Before Submission</h3>
+  <p>Confirm that:</p>
+  <ul>
+    <li>The file is named <code>Lab11.java</code> and compiles.</li>
+    <li>The two interfaces <code>MyList</code> and <code>MySearchTree</code> are unchanged.</li>
+    <li><code>AVLNode</code> and <code>AVLTree</code> are top-level classes, and <code>AVLTree</code> declares <code>implements MySearchTree&lt;E&gt;</code> with every interface method <code>public</code>.</li>
+    <li><code>AVLNode</code> has constructor <code>AVLNode(E element)</code> and fields <code>element</code>, <code>left</code>, <code>right</code>, <code>height</code>; <code>AVLTree</code> has fields <code>root</code> and <code>size</code>.</li>
+    <li><code>AVLTree</code> has the private methods <code>insertNode</code>, <code>deleteNode</code>, <code>findMin</code>, <code>swap</code>, <code>getHeight</code>, <code>updateHeight</code>, <code>balanceFactor</code>, <code>rotateLeft</code>, <code>rotateRight</code>, and <code>balance</code>.</li>
+    <li>Two-child deletion uses the <strong>inorder successor</strong> (<code>findMin(n.right)</code>), not the predecessor, and decreases <code>size</code> only once.</li>
+    <li>In both rotations, <code>updateHeight(z)</code> runs <strong>before</strong> <code>updateHeight(y)</code>.</li>
+    <li>Equal-child imbalances (<code>b(child) == 0</code>) use a <strong>single</strong> rotation (<code>&gt;= 0</code> and <code>&lt;= 0</code>).</li>
+    <li>There is no <code>java.util</code> in the file other than <code>List</code> and <code>ArrayList</code>.</li>
+    <li>No required method prints anything.</li>
+  </ul>
+</div>

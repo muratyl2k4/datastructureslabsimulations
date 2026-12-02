@@ -1,0 +1,12 @@
+{
+  "name": "cse201-vpl-sandbox",
+  "version": "1.0.0",
+  "description": "Local Moodle-style VPL (Virtual Programming Lab) platform for CSE201 Data Structures",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

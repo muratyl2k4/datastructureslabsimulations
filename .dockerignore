@@ -1,0 +1,8 @@
+node_modules
+data
+.git
+.gitignore
+*.bat
+LAB_BLUEPRINT.md
+DEPLOY.md
+*.log
