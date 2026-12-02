@@ -426,7 +426,26 @@ html, body {
 }
 
 .vpl-tbtn-wide {
-  padding: 0 8px;
+  padding: 0 9px;
+}
+
+.vpl-tbtn-eval {
+  background: linear-gradient(to bottom, #16a34a, #15803d);
+  border-color: #166534;
+  color: #ffffff;
+}
+
+.vpl-tbtn-eval:hover:not(:disabled) {
+  background: linear-gradient(to bottom, #15803d, #166534);
+  border-color: #14532d;
+  color: #ffffff;
+}
+
+.eval-count-pill {
+  background: rgba(255, 255, 255, 0.22);
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
 }
 
 .vpl-menu-wrap {
@@ -1036,6 +1055,7 @@ html, body {
 }
 
 .test-row:last-child { border-bottom: none; }
+.test-row.failed-row { background: #fff7f7; }
 .test-row-left { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
 
 .pill { font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 4px; flex-shrink: 0; margin-top: 1px; }

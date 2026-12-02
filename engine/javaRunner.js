@@ -275,8 +275,8 @@ function evaluateSubmission({ labDir, meta, rules, code }) {
 
       const testRun = await execProcess(
         java,
-        ['-Xmx160m', '-cp', '.', `${meta.mainClass}Test`],
-        { cwd: tmpDir, timeoutMs: 18000, maxBytes: 131072 }
+        ['-Xmx160m', '-Dfile.encoding=UTF-8', '-cp', '.', `${meta.mainClass}Test`],
+        { cwd: tmpDir, timeoutMs: 20000, maxBytes: 524288 }
       );
 
       const rawOut = testRun.stdout || '';

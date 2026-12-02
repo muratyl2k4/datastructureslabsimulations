@@ -568,6 +568,12 @@ async function runCurrentCode() {
     if (!res.compiled) {
       el.terminalOutput.textContent = `=== COMPILATION ERROR ===\n\n${res.compileOutput}`;
       el.consoleStatus.textContent = 'Derleme hatası';
+    } else if (res.stderr && /Main method not found/i.test(res.stderr)) {
+      el.terminalOutput.textContent =
+        `Kodun başarıyla derlendi! (Compilation OK)\n\n` +
+        `Not: Run butonu yalnızca kendi yazdığın main() metodunu çalıştırır — main() metodu zorunlu değildir.\n` +
+        `Unit testleri çalıştırıp 100 üzerinden not almak için yeşil "☑️ Evaluate" butonuna tıkla!`;
+      el.consoleStatus.textContent = 'Derlendi (Test için Evaluate\'e bas)';
     } else {
       let out = '';
       if (res.compileOutput) out += `=== COMPILER WARNINGS ===\n${res.compileOutput}\n\n`;
@@ -690,7 +696,7 @@ function renderEvaluationResult(sub, container) {
         ? (t.passed ? 'OK' : 'İhlal')
         : `${t.earnedPoints}/${t.maxPoints} pts`;
       return `
-        <div class="test-row">
+        <div class="test-row ${t.passed ? '' : 'failed-row'}">
           <div class="test-row-left">
             <span class="pill ${t.passed ? 'pass' : 'fail'}">${t.passed ? 'PASS' : 'FAIL'}</span>
             <div>

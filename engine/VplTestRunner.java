@@ -212,43 +212,43 @@ public class VplTestRunner {
 
     public static void assertNull(Object actual, String msg) {
         if (actual != null) {
-            throw new AssertionError(msg + " — expected null, got <" + actual + ">");
+            throw new AssertionError(msg + " - expected null, got <" + actual + ">");
         }
     }
 
     public static void assertNotNull(Object actual, String msg) {
         if (actual == null) {
-            throw new AssertionError(msg + " — expected non-null value, got null");
+            throw new AssertionError(msg + " - expected non-null value, got null");
         }
     }
 
     public static void assertEquals(Object expected, Object actual, String msg) {
         if (!Objects.equals(expected, actual)) {
-            throw new AssertionError(msg + " — expected <" + expected + ">, got <" + actual + ">");
+            throw new AssertionError(msg + " - expected <" + expected + ">, got <" + actual + ">");
         }
     }
 
     public static void assertEquals(long expected, long actual, String msg) {
         if (expected != actual) {
-            throw new AssertionError(msg + " — expected <" + expected + ">, got <" + actual + ">");
+            throw new AssertionError(msg + " - expected <" + expected + ">, got <" + actual + ">");
         }
     }
 
     public static void assertEquals(double expected, double actual, double eps, String msg) {
         if (Double.isNaN(actual) || Math.abs(expected - actual) > eps) {
-            throw new AssertionError(msg + " — expected <" + expected + ">, got <" + actual + ">");
+            throw new AssertionError(msg + " - expected <" + expected + ">, got <" + actual + ">");
         }
     }
 
     public static void assertArrayEquals(int[] expected, int[] actual, String msg) {
         if (!Arrays.equals(expected, actual)) {
-            throw new AssertionError(msg + " — expected " + Arrays.toString(expected) + ", got " + Arrays.toString(actual));
+            throw new AssertionError(msg + " - expected " + Arrays.toString(expected) + ", got " + Arrays.toString(actual));
         }
     }
 
     public static void assertArrayEquals(Object[] expected, Object[] actual, String msg) {
         if (!Arrays.equals(expected, actual)) {
-            throw new AssertionError(msg + " — expected " + Arrays.toString(expected) + ", got " + Arrays.toString(actual));
+            throw new AssertionError(msg + " - expected " + Arrays.toString(expected) + ", got " + Arrays.toString(actual));
         }
     }
 
@@ -296,9 +296,14 @@ public class VplTestRunner {
     }
 
     public static Object getFieldValue(Object instance, String fieldName) throws Exception {
-        Field f = instance.getClass().getDeclaredField(fieldName);
-        f.setAccessible(true);
-        return f.get(instance);
+        try {
+            Field f = instance.getClass().getDeclaredField(fieldName);
+            f.setAccessible(true);
+            return f.get(instance);
+        } catch (NoSuchFieldException e) {
+            fail("Required field `" + fieldName + "` was not found on class `" + instance.getClass().getSimpleName() + "`.");
+            return null;
+        }
     }
 
     public static Constructor<?> requireConstructor(Class<?> cls, Class<?>... paramTypes) {
