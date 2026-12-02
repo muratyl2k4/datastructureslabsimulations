@@ -1,38 +1,38 @@
-# CSE201 Data Structures — VPL Lab Simulator
+# Data Structures Lab Simulations (VPL Platform)
 
-A lightweight, multi-user **Moodle VPL (Virtual Programming Lab)** simulator built for **CSE201 Data Structures** in Java. Includes an authentic split-pane VPL IDE, real `javac` / `java` compilation and execution, static contract verification, reflection-based internal invariant checks, and 100-point automated grading.
-
----
-
-## Included Lab
-
-### **Lab 11: AVL Trees** (`Lab11.java`)
-Prepared directly from the **Session 11 Pre-Lab Review** (*Binary Search Trees and AVL Trees*):
-
-- **Provided Interfaces (unchanged):** `MyList<E>`, `MySearchTree<E extends Comparable<E>>`
-- **Part 1 — `AVLNode<E>`:** `element`, `left`, `right`, `height` (no parent pointers)
-- **Part 2 — Layer 1 (BST):** recursive `insertNode`, `deleteNode` (3 cases using the **inorder successor**), `findMin`, `swap`, `contains`, `min`, `max`, `inorder`, `preorder`, `postorder`
-- **Part 3 — Layer 2 (AVL Balancing):** `getHeight`, `updateHeight`, `balanceFactor`, `rotateRight`, `rotateLeft`, `balance` (LL, RR, LR, RL, equal-children `b == 0` single rotation, and cascading deletions)
-- **Part 4 — Applications:** `Lab11.uniqueSorted(int[], MySearchTree<Integer>)` and `Lab11.inRange(MySearchTree<Integer>, int, int)`
-- **100-Point Unit Test Suite:**
-  - Reflection contract checks (top-level non-public classes, fields, constructors, required private methods)
-  - Full recursive AVL invariant verification on every node (BST order, stored `height`, `|balanceFactor| <= 1`, `size()`)
-  - Exact Pre-Lab traces (`1..7` sorted insert, Page 5–6 `insert(54)` LR double rotation, Page 7 `remove(12)` cascading two-rotation deletion, Page 6 `b == 0` deletion)
-  - Partial-progress evaluation support (evaluate early after finishing Layer 1 or Layer 2!)
-  - 500-element sorted insert + 250 deletion `O(log n)` stress test
-  - Static source rules (no `package`, `java.util` whitelist limited to `List` and `ArrayList`, no `TreeSet`/`TreeMap`/`Arrays.sort`, no printing from required methods)
+A self-hosted, multi-user **Virtual Programming Lab (VPL)** simulation platform built for **Data Structures** coursework in Java. Designed to replicate the real **Moodle VPL** coding and automated grading experience — complete with a split-pane Java IDE, live compilation, static contract verification, reflection-based internal structure testing, and instant 100-point feedback.
 
 ---
 
-## Features
+## What This Platform Does
 
-- **Authentic Moodle VPL UI:** Classic toolbar (`Save`, `Run`, `Evaluate`, `Console`, `Fullscreen`, font resize), Java syntax highlighting with code folding, live `Ln/Col` indicator, **draggable vertical middle splitter** between Editor and `▾ Description`, and a 100-minute lab timer.
-- **Multi-User Ready:** Every student's code, auto-saved drafts, and submission history are stored privately in their own browser (`localStorage`), while `Run` and `Evaluate` execute statelessly in isolated temporary directories on the server.
-- **Production Hardened:** Concurrency queue (`MAX_CONCURRENT_JOBS`), JVM memory limits, per-test timeouts, output truncation, per-IP rate limiting, and non-root read-only Docker image (`OpenJDK 21 + Node.js`).
+- **Authentic Moodle VPL Interface:**
+  - Classic **Description / Submission / Edit (`Düzenle`) / Submission View** tabs.
+  - Interactive Java code editor with syntax highlighting, code folding, live cursor position (`Ln/Col`), font resizing, fullscreen mode, and a **draggable vertical splitter** between the editor and lab specification.
+  - Built-in **100-minute lab countdown timer** and `.java` file upload/download support.
+- **Automated Java Grading Engine:**
+  - Compiles and runs student code on real **JDK (`javac` / `java`)** inside isolated temporary directories.
+  - **Static Contract Checker:** Strips comments/strings before enforcing lab-specific rules (no `package`, custom `java.util` import whitelists, forbidden loop/stream or library checks, unmodified starter interfaces).
+  - **Reflection & Invariant Test Harness (`VplTestRunner`):** Verifies top-level class structure, exact field names/types, constructor signatures, internal data structure invariants, partial-progress credit, stdout hygiene (no unwanted prints), and per-test timeouts.
+  - **Run Mode (`main()`):** Lets students compile and execute their own `main()` experiments with optional `stdin` input before evaluating.
+- **Multi-User & Cloud Ready:**
+  - Completely stateless backend — each student's drafts (with auto-save) and submission history live privately in their own browser (`localStorage`).
+  - Concurrency job queue, JVM memory caps, output truncation, per-IP rate limiting, and a non-root read-only **Docker** image (`OpenJDK 21 + Node.js`).
+- **Modular Lab Architecture:**
+  - Adding a new lab requires only dropping a folder under `labs/<lab-id>/` containing `meta.json`, `rules.json`, `description.html`, `starter/LabXX.java`, and `tests/LabXXTest.java` — no server code changes needed.
 
 ---
 
-## Run Locally
+## Available Simulations
+
+| Lab | Topic | Status |
+|---|---|---|
+| **Lab 11** | AVL Trees (`MySearchTree`, `AVLNode`, `AVLTree`) | Active |
+| *Upcoming Labs* | *New labs added continuously under `labs/`* | Planned |
+
+---
+
+## Quick Start (Local)
 
 **Requirements:** Node.js 18+ and JDK 17+ (`javac` & `java`)
 
@@ -41,43 +41,48 @@ npm start
 # Open http://localhost:3000
 ```
 
-On Windows you can also double-click `start-vpl.bat`.
+On Windows, you can also double-click `start-vpl.bat`.
 
 ---
 
-## Deploy with Docker / Cloud
+## Deploy to Cloud
 
 ### Render.com (Free Tier)
-1. Fork or connect this repository on [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service**).
-2. `render.yaml` and `Dockerfile` are detected automatically.
-3. Click **Deploy** and share the generated URL.
+1. Go to [render.com](https://render.com) → **New +** → **Blueprint** (or **Web Service**).
+2. Connect this GitHub repository — `Dockerfile` and `render.yaml` are detected automatically.
+3. Choose the **Free** plan and deploy.
 
 ### Docker (Any VPS / Cloud)
 ```bash
-docker build -t cse201-vpl .
-docker run -d --name cse201-vpl --restart unless-stopped -p 3000:3000 --memory 1g cse201-vpl
+docker build -t ds-lab-sim .
+docker run -d --name ds-lab-sim --restart unless-stopped -p 3000:3000 --memory 1g ds-lab-sim
 ```
 
 ### Google Cloud Run
 ```bash
-gcloud run deploy cse201-vpl --source . --region europe-west1 --allow-unauthenticated --memory 1Gi --port 3000
+gcloud run deploy ds-lab-sim --source . --region europe-west1 --allow-unauthenticated --memory 1Gi --port 3000
 ```
 
-See [DEPLOY.md](./DEPLOY.md) for detailed deployment notes.
+See [DEPLOY.md](./DEPLOY.md) for more deployment options.
 
 ---
 
-## Project Structure
+## Project Architecture
 
 ```text
-├── server.js                  # Zero-dependency Node.js HTTP server & REST API
-├── Dockerfile                 # Hardened OpenJDK 21 + Node.js container (non-root)
-├── render.yaml                # One-click Render Blueprint config
+├── server.js                  # Zero-dependency Node.js HTTP server, API & rate limiter
+├── Dockerfile                 # Hardened OpenJDK 21 + Node.js image (non-root vpl user)
+├── render.yaml                # Render Blueprint deployment configuration
 ├── engine/
 │   ├── javaRunner.js          # Isolated javac/java runner + concurrency queue
-│   ├── staticChecker.js       # Comment/string-aware Java contract rule checker
-│   └── VplTestRunner.java     # Reflection + timeout + stdout-capture test harness
-├── public/                    # Moodle VPL frontend (HTML/CSS/JS)
+│   ├── staticChecker.js       # Comment/string-aware Java source contract checker
+│   └── VplTestRunner.java     # Reflection, timeout & stdout-capture unit test runner
+├── public/                    # Moodle VPL web interface (HTML, CSS, JS)
 └── labs/
-    └── lab11/                 # Lab 11 metadata, rules, description, starter & tests
+    └── <lab-id>/              # Plug-and-play lab modules
+        ├── meta.json          # Lab title, file name, duration
+        ├── rules.json         # Static contract rules & allowed imports
+        ├── description.html   # Full lab specification
+        ├── starter/           # Starter .java file with provided interfaces
+        └── tests/             # 100-point automated Java test suite
 ```
