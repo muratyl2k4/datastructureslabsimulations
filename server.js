@@ -2,7 +2,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
-const { runStudentMain, evaluateSubmission, findJavaBinaries, getQueueStats } = require('./engine/javaRunner');
+const { runStudentMain, evaluateSubmission, findJavaBinaries, checkJdkHealth, getQueueStats } = require('./engine/javaRunner');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '0.0.0.0';
@@ -124,8 +124,8 @@ async function handleApi(req, res, urlObj) {
   const method = req.method;
 
   if (method === 'GET' && pathname === '/api/health') {
-    const bins = findJavaBinaries();
-    return sendJson(res, 200, { ok: true, jdk: bins, queue: getQueueStats() });
+    const jdk = checkJdkHealth();
+    return sendJson(res, 200, { ok: true, jdk, queue: getQueueStats() });
   }
 
   if (method === 'GET' && pathname === '/api/labs') {

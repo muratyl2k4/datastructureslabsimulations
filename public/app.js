@@ -425,9 +425,15 @@ async function apiPost(url, payload = {}) {
 
 async function checkHealth() {
   try {
-    await apiGet('/api/health');
-    el.jdkStatus.textContent = '☕ Java hazır';
-    el.jdkStatus.classList.remove('error');
+    const h = await apiGet('/api/health');
+    if (h.jdk && h.jdk.available === false) {
+      el.jdkStatus.textContent = '❌ JDK yok (Docker seç!)';
+      el.jdkStatus.title = h.jdk.error || 'javac bulunamadı — Render Runtime ayarını Docker yapmalısın';
+      el.jdkStatus.classList.add('error');
+    } else {
+      el.jdkStatus.textContent = `☕ ${(h.jdk && h.jdk.version) ? h.jdk.version : 'Java hazır'}`;
+      el.jdkStatus.classList.remove('error');
+    }
   } catch (_) {
     el.jdkStatus.textContent = 'Sunucu hatası';
     el.jdkStatus.classList.add('error');

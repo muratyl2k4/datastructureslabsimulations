@@ -2,14 +2,15 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { checkStaticRules } = require('./staticChecker');
 
 const ENGINE_DIR = __dirname;
 const RUNNER_JAVA = path.join(ENGINE_DIR, 'VplTestRunner.java');
+const PRECOMPILED_DIR = path.join(ENGINE_DIR, 'classes');
 
-// Concurrency queue to protect small cloud containers (512MB-1GB RAM) when many students evaluate at once
-const MAX_CONCURRENT_JOBS = Number(process.env.MAX_CONCURRENT_JOBS || 3);
+// Concurrency queue to protect 512MB/0.1-CPU containers when multiple students evaluate at once
+const MAX_CONCURRENT_JOBS = Number(process.env.MAX_CONCURRENT_JOBS || 2);
 let activeJobs = 0;
 const jobQueue = [];
 
@@ -75,13 +76,45 @@ function findJavaBinaries() {
   return { javac: `javac${ext}`, java: `java${ext}` };
 }
 
-function execProcess(cmd, args, { cwd, stdin = '', timeoutMs = 10000, maxBytes = 65536 } = {}) {
+let cachedJdkHealth = null;
+function checkJdkHealth() {
+  if (cachedJdkHealth) return cachedJdkHealth;
+  const bins = findJavaBinaries();
+  try {
+    const res = spawnSync(bins.javac, ['-J-Xmx128m', '-J-XX:TieredStopAtLevel=1', '-version'], {
+      encoding: 'utf8',
+      timeout: 15000,
+      windowsHide: true
+    });
+    if (res.error || res.status !== 0) {
+      cachedJdkHealth = {
+        available: false,
+        version: null,
+        error: res.error ? res.error.message : (res.stderr || res.stdout || `exit ${res.status}`).trim(),
+        ...bins
+      };
+    } else {
+      cachedJdkHealth = {
+        available: true,
+        version: (res.stdout || res.stderr || 'javac').trim(),
+        error: null,
+        ...bins
+      };
+    }
+  } catch (err) {
+    cachedJdkHealth = { available: false, version: null, error: err.message, ...bins };
+  }
+  return cachedJdkHealth;
+}
+
+function execProcess(cmd, args, { cwd, stdin = '', timeoutMs = 30000, maxBytes = 65536 } = {}) {
   return new Promise(resolve => {
     const start = Date.now();
     let stdout = '';
     let stderr = '';
     let timedOut = false;
     let truncated = false;
+    let spawnError = null;
 
     const child = spawn(cmd, args, { cwd, windowsHide: true });
 
@@ -112,12 +145,14 @@ function execProcess(cmd, args, { cwd, stdin = '', timeoutMs = 10000, maxBytes =
 
     child.on('error', err => {
       clearTimeout(timer);
+      spawnError = err.message;
       resolve({
         exitCode: -1,
         stdout,
         stderr: stderr + '\nProcess error: ' + err.message,
         timedOut,
         truncated,
+        spawnError,
         durationMs: Date.now() - start
       });
     });
@@ -130,6 +165,7 @@ function execProcess(cmd, args, { cwd, stdin = '', timeoutMs = 10000, maxBytes =
         stderr,
         timedOut,
         truncated,
+        spawnError,
         durationMs: Date.now() - start
       });
     });
@@ -154,6 +190,48 @@ function cleanupDir(dir) {
 }
 
 /**
+ * Returns directory containing pre-compiled VplTestRunner.class.
+ * Uses Docker build-time cache (/app/engine/classes) if present, otherwise compiles once into tmpdir.
+ */
+let runtimeRunnerDir = null;
+async function ensureRunnerCompiled() {
+  if (fs.existsSync(path.join(PRECOMPILED_DIR, 'VplTestRunner.class'))) {
+    return PRECOMPILED_DIR;
+  }
+  if (runtimeRunnerDir && fs.existsSync(path.join(runtimeRunnerDir, 'VplTestRunner.class'))) {
+    return runtimeRunnerDir;
+  }
+  const { javac } = findJavaBinaries();
+  const dir = path.join(os.tmpdir(), 'datalabs-vpl-runner-cache');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(RUNNER_JAVA, path.join(dir, 'VplTestRunner.java'));
+  const res = await execProcess(
+    javac,
+    ['-J-Xmx192m', '-J-XX:TieredStopAtLevel=1', '-encoding', 'UTF-8', 'VplTestRunner.java'],
+    { cwd: dir, timeoutMs: 45000 }
+  );
+  if (res.exitCode !== 0) {
+    throw new Error(`VplTestRunner compile failed: ${res.stderr || res.stdout || (res.timedOut ? 'TIMEOUT' : 'unknown error')}`);
+  }
+  runtimeRunnerDir = dir;
+  return dir;
+}
+
+function formatCompileFailure(res, stageLabel) {
+  const raw = (res.stderr || res.stdout || '').trim();
+  if (res.spawnError && /ENOENT/i.test(res.spawnError)) {
+    return `${stageLabel}: Java compiler (javac) not found on this server!\n` +
+      `If deploying on Render, make sure Runtime is set to "Docker" (not "Node") so OpenJDK is installed.\n\n` +
+      `Details: ${res.spawnError}`;
+  }
+  if (res.timedOut) {
+    return `${stageLabel}: Compilation timed out after ${res.durationMs} ms (server CPU may be busy; please try Evaluate again).` +
+      (raw ? `\n\nPartial output:\n${raw}` : '');
+  }
+  return raw || `${stageLabel} failed (exit code ${res.exitCode}).`;
+}
+
+/**
  * Compiles and runs the student's main() method in an isolated temp folder.
  */
 function runStudentMain({ fileName, mainClass, code, stdin = '' }) {
@@ -167,14 +245,14 @@ function runStudentMain({ fileName, mainClass, code, stdin = '' }) {
 
       const compile = await execProcess(
         javac,
-        ['-J-Xmx192m', '-encoding', 'UTF-8', fileName],
-        { cwd: tmpDir, timeoutMs: 12000 }
+        ['-J-Xmx192m', '-J-XX:TieredStopAtLevel=1', '-encoding', 'UTF-8', fileName],
+        { cwd: tmpDir, timeoutMs: 45000 }
       );
 
       if (compile.exitCode !== 0) {
         return {
           compiled: false,
-          compileOutput: (compile.stderr || compile.stdout || 'Compilation failed').trim(),
+          compileOutput: formatCompileFailure(compile, 'COMPILATION ERROR'),
           stdout: '',
           stderr: '',
           exitCode: compile.exitCode,
@@ -185,8 +263,8 @@ function runStudentMain({ fileName, mainClass, code, stdin = '' }) {
 
       const run = await execProcess(
         java,
-        ['-Xmx128m', '-XX:ActiveProcessorCount=1', mainClass],
-        { cwd: tmpDir, stdin, timeoutMs: 6000 }
+        ['-Xmx128m', '-XX:TieredStopAtLevel=1', '-Dfile.encoding=UTF-8', mainClass],
+        { cwd: tmpDir, stdin, timeoutMs: 12000 }
       );
 
       return {
@@ -205,40 +283,18 @@ function runStudentMain({ fileName, mainClass, code, stdin = '' }) {
 }
 
 /**
- * Stateless VPL evaluation: Static Contract Check -> Compile -> Unit Tests -> JSON Report.
+ * Fast, stateless VPL evaluation (uses 1 single javac call + pre-compiled VplTestRunner):
+ * Static Rules -> Single Compile (Student + Test) -> Run Unit Tests -> JSON Report.
  */
 function evaluateSubmission({ labDir, meta, rules, code }) {
   return enqueueJob(async () => {
     const { javac, java } = findJavaBinaries();
     const tmpDir = makeTempDir('vpl-eval-');
     const evaluatedAt = new Date().toISOString();
+    const cpSep = process.platform === 'win32' ? ';' : ':';
 
     try {
       const staticResult = checkStaticRules(code, rules);
-
-      const studentPath = path.join(tmpDir, meta.fileName);
-      fs.writeFileSync(studentPath, code, 'utf8');
-
-      const studentCompile = await execProcess(
-        javac,
-        ['-J-Xmx192m', '-encoding', 'UTF-8', meta.fileName],
-        { cwd: tmpDir, timeoutMs: 12000 }
-      );
-
-      if (studentCompile.exitCode !== 0) {
-        return {
-          evaluatedAt,
-          compiled: false,
-          compileOutput: (studentCompile.stderr || studentCompile.stdout || 'Compilation error').trim(),
-          staticCheck: staticResult,
-          grade: 0,
-          maxGrade: 100,
-          passedCount: 0,
-          testCount: 0,
-          results: [],
-          consoleOutput: `COMPILATION ERROR (0 / 100)\n\n${(studentCompile.stderr || studentCompile.stdout).trim()}`
-        };
-      }
 
       const testFileName = `${meta.mainClass}Test.java`;
       const testSrcPath = path.join(labDir, 'tests', testFileName);
@@ -246,17 +302,27 @@ function evaluateSubmission({ labDir, meta, rules, code }) {
         throw new Error(`Test suite not found: ${testSrcPath}`);
       }
 
-      fs.copyFileSync(RUNNER_JAVA, path.join(tmpDir, 'VplTestRunner.java'));
+      const runnerDir = await ensureRunnerCompiled();
+
+      fs.writeFileSync(path.join(tmpDir, meta.fileName), code, 'utf8');
       fs.copyFileSync(testSrcPath, path.join(tmpDir, testFileName));
 
-      const testCompile = await execProcess(
+      // Single fast javac invocation (saves an entire JVM cold start on low-CPU containers!)
+      const compile = await execProcess(
         javac,
-        ['-J-Xmx192m', '-encoding', 'UTF-8', '-cp', '.', 'VplTestRunner.java', testFileName],
-        { cwd: tmpDir, timeoutMs: 12000 }
+        [
+          '-J-Xmx192m',
+          '-J-XX:TieredStopAtLevel=1',
+          '-encoding', 'UTF-8',
+          '-cp', `.${cpSep}${runnerDir}`,
+          meta.fileName,
+          testFileName
+        ],
+        { cwd: tmpDir, timeoutMs: 45000 }
       );
 
-      if (testCompile.exitCode !== 0) {
-        const diag = (testCompile.stderr || testCompile.stdout || 'Test compilation failed').trim();
+      if (compile.exitCode !== 0) {
+        const diag = formatCompileFailure(compile, 'COMPILATION ERROR');
         return {
           evaluatedAt,
           compiled: false,
@@ -267,16 +333,20 @@ function evaluateSubmission({ labDir, meta, rules, code }) {
           passedCount: 0,
           testCount: 0,
           results: [],
-          consoleOutput:
-            `CONTRACT / SIGNATURE COMPILATION ERROR (0 / 100)\n` +
-            `Your file compiled on its own, but did not match the exact interfaces expected by the Grading Contract:\n\n${diag}`
+          consoleOutput: `COMPILATION ERROR (0 / 100)\n\n${diag}`
         };
       }
 
       const testRun = await execProcess(
         java,
-        ['-Xmx160m', '-Dfile.encoding=UTF-8', '-cp', '.', `${meta.mainClass}Test`],
-        { cwd: tmpDir, timeoutMs: 20000, maxBytes: 524288 }
+        [
+          '-Xmx160m',
+          '-XX:TieredStopAtLevel=1',
+          '-Dfile.encoding=UTF-8',
+          '-cp', `.${cpSep}${runnerDir}`,
+          `${meta.mainClass}Test`
+        ],
+        { cwd: tmpDir, timeoutMs: 45000, maxBytes: 524288 }
       );
 
       const rawOut = testRun.stdout || '';
@@ -297,19 +367,20 @@ function evaluateSubmission({ labDir, meta, rules, code }) {
       }
 
       if (!parsed) {
+        const reason = testRun.timedOut
+          ? `EVALUATION TIMED OUT after ${testRun.durationMs} ms (possible infinite loop/recursion or slow server CPU).\n\n`
+          : `EVALUATION RUNNER ERROR (exit code ${testRun.exitCode}).\n\n`;
         return {
           evaluatedAt,
           compiled: true,
-          compileOutput: (studentCompile.stderr || '').trim(),
+          compileOutput: (compile.stderr || '').trim(),
           staticCheck: staticResult,
           grade: 0,
           maxGrade: 100,
           passedCount: 0,
           testCount: 0,
           results: [],
-          consoleOutput:
-            (testRun.timedOut ? 'EVALUATION TIMED OUT (possible infinite loop/recursion).\n\n' : '') +
-            rawOut + (testRun.stderr ? `\nSTDERR:\n${testRun.stderr}` : '')
+          consoleOutput: reason + rawOut + (testRun.stderr ? `\nSTDERR:\n${testRun.stderr}` : '')
         };
       }
 
@@ -329,14 +400,14 @@ function evaluateSubmission({ labDir, meta, rules, code }) {
       if (!staticResult.passed && rules.failGradeOnStaticViolation !== false) {
         finalGrade = 0;
         humanConsole +=
-          `\n\n[STATIC CONTRACT VIOLATION — GRADE SET TO 0 / 100]\n` +
+          `\n\n[STATIC CONTRACT VIOLATION - GRADE SET TO 0 / 100]\n` +
           staticResult.violations.map(v => `  x ${v}`).join('\n');
       }
 
       return {
         evaluatedAt,
         compiled: true,
-        compileOutput: (studentCompile.stderr || '').trim(),
+        compileOutput: (compile.stderr || '').trim(),
         staticCheck: staticResult,
         grade: finalGrade,
         maxGrade: 100,
@@ -355,6 +426,7 @@ function evaluateSubmission({ labDir, meta, rules, code }) {
 
 module.exports = {
   findJavaBinaries,
+  checkJdkHealth,
   runStudentMain,
   evaluateSubmission,
   getQueueStats

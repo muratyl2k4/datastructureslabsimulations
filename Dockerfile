@@ -1,4 +1,4 @@
-# CSE201 Data Structures Multi-User VPL Sandbox
+# Data Structures Multi-User VPL Sandbox
 # Includes OpenJDK 21 (javac + java) and Node.js in a minimal, hardened image.
 
 FROM eclipse-temurin:21-jdk-alpine
@@ -15,7 +15,10 @@ COPY engine ./engine
 COPY public ./public
 COPY labs ./labs
 
-RUN chown -R root:root /app \
+# Pre-compile VplTestRunner.java at image build time for fast evaluations on low-CPU cloud containers
+RUN mkdir -p /app/engine/classes \
+ && javac -J-Xmx192m -encoding UTF-8 -d /app/engine/classes /app/engine/VplTestRunner.java \
+ && chown -R root:root /app \
  && chmod -R a+rX /app
 
 # Run as unprivileged user so executed student Java code cannot modify /app
@@ -24,7 +27,7 @@ USER vpl
 ENV NODE_ENV=production
 ENV HOST=0.0.0.0
 ENV PORT=3000
-ENV MAX_CONCURRENT_JOBS=3
+ENV MAX_CONCURRENT_JOBS=2
 
 EXPOSE 3000
 

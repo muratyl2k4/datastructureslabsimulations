@@ -103,7 +103,7 @@ public class Lab11Test {
     }
 
     public static void main(String[] args) {
-        VplTestRunner t = new VplTestRunner(3000);
+        VplTestRunner t = new VplTestRunner(10000);
 
         // ==================== Group 1: AVLNode (4 pts, Layer 1) ====================
         t.test("AVLNode<E>", "AVLNode(E element) fields (element, left, right, height) & constructor", 4, () -> {
